@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
 import { CalculationResult, LandlordInfo } from '../../types';
+import { subscribePublicBuildingProfile } from '../../services/publicService';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 
 interface ReceiptCardProps {
@@ -15,13 +17,33 @@ declare global {
 }
 
 export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo }) => {
+  const [liveProfile, setLiveProfile] = useState<Partial<LandlordInfo> | null>(null);
+  const memoCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const unsubscribe = subscribePublicBuildingProfile((profile) => {
+      setLiveProfile(profile);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const houseName =
+    landlord?.houseName || liveProfile?.houseName || 'Hazi Vila';
+  const ownerName =
+    landlord?.name || liveProfile?.name || 'Hazi Md. Nazrul Islam';
+  const mobile =
+    landlord?.mobile || liveProfile?.mobile || '01712011254';
+
   const handleSaveImage = async () => {
-    const element = document.getElementById('receipt-section');
+    const element = memoCardRef.current;
     if (!element) return;
 
     try {
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
       const canvas = await window.html2canvas(element, {
-        scale: 2, // Better resolution
+        scale: 3,
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
@@ -29,7 +51,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
 
       const link = document.createElement('a');
       link.download = `Rent_Memo_${data.tenantName.replace(/\s+/g, '_')}_${data.rentMonth}.jpg`;
-      link.href = canvas.toDataURL('image/jpeg', 0.9);
+      link.href = canvas.toDataURL('image/jpeg', 0.95);
       link.click();
     } catch (error) {
       console.error('Error generating image:', error);
@@ -38,114 +60,201 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
   };
 
   const rows = [
-    { label: 'Basic House Rent', value: data.houseRent },
-    { label: 'Gas Utility Bill', value: data.gasBill },
-    { label: 'Electricity Bill', value: data.electricityBill },
-    { label: 'Water / Service Bill', value: data.waterBill || 0 },
-    { label: 'WiFi / Internet Service', value: data.wifiBill },
-    { label: 'Waste Management (Garbage)', value: data.garbageBill },
-    { label: 'Previous Arrears / Due', value: data.previousDue },
+    { label: 'বাড়ি ভাড়া (Basic House Rent)', value: Number(data.houseRent) || 0 },
+    { label: 'গ্যাস বিল (Gas Utility Bill)', value: Number(data.gasBill) || 0 },
+    { label: 'বিদ্যুৎ বিল (Electricity Bill)', value: Number(data.electricityBill) || 0 },
+    { label: 'পানি ও সার্ভিস (Water / Service Bill)', value: Number(data.waterBill) || 0 },
+    { label: 'ওয়াইফাই (WiFi / Internet Service)', value: Number(data.wifiBill) || 0 },
+    { label: 'ময়লা বিল (Waste Management)', value: Number(data.garbageBill) || 0 },
+    { label: 'পূর্বের বকেয়া (Previous Arrears)', value: Number(data.previousDue) || 0 },
   ];
 
-  const isPaid = data.paidAmount > 0;
+  const isPaidInFull = (Number(data.remainingDue) || 0) <= 0;
+  const serialNo = ((data as any).id || Date.now()).toString().slice(-6);
+  const formattedDate = formatDate(data.paymentDate);
 
   return (
-    <div className="receipt-container space-y-4 sm:space-y-6">
-      <div id="receipt-section" className="receipt-paper mx-auto w-full max-w-sm bg-white shadow-[0_20px_50px_rgba(0,0,0,0.1)] rounded-2xl border border-slate-100 overflow-hidden relative">
-        {/* Paid Stamp - Conditional (Middle watermark style) */}
-        {isPaid && (
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 opacity-[0.05] transform -rotate-12">
-            <div className="border-[6px] border-emerald-600 rounded-[2rem] p-4 sm:p-6 flex flex-col items-center">
-              <span className="text-4xl sm:text-6xl font-black text-emerald-600 uppercase tracking-tighter leading-none italic">PAID</span>
-              <span className="text-[10px] sm:text-xs font-black text-emerald-600 uppercase tracking-[0.6em] mt-1 sm:mt-2">Verified</span>
+    <div className="receipt-container w-full max-w-[440px] mx-auto space-y-4">
+      <div
+        ref={memoCardRef}
+        className="w-full max-w-[440px] bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden relative p-4 sm:p-6"
+      >
+        {/* Paid Watermark */}
+        {data.paidAmount > 0 && (
+          <div
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 opacity-[0.12] -rotate-12 select-none"
+            aria-hidden="true"
+          >
+            <div className="border-[5px] border-[#059669] rounded-2xl px-7 py-4 flex flex-col items-center">
+              <span className="text-5xl sm:text-6xl font-extrabold text-[#059669] uppercase tracking-[0.15em] leading-none">
+                PAID
+              </span>
             </div>
           </div>
         )}
 
-        <div className="p-3.5 sm:p-8">
-          <div className="flex flex-row justify-between items-start border-b-2 border-slate-900 pb-3 sm:pb-4 mb-4 sm:mb-6 gap-2">
-            <div className="space-y-1 flex-1 min-w-0">
-              <div className="bg-slate-900 text-white px-2 py-0.5 rounded inline-block text-[8px] font-black uppercase tracking-[0.3em] mb-1">
-                Memo
-              </div>
-              <div>
-                <h2 className="text-lg sm:text-2xl font-black text-slate-900 tracking-tighter leading-tight mb-0.5 truncate">{landlord.houseName}</h2>
-                <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">{landlord.address}</p>
-              </div>
-              <div className="text-[8px] font-bold text-slate-500 uppercase tracking-widest space-y-0.5 pt-0.5">
-                <p className="truncate">Proprietor: <span className="text-slate-700 font-black">{landlord.name}</span></p>
-                <p className="truncate">Contact: <span className="text-slate-700 font-black">{landlord.mobile}</span></p>
+        {/* Header & Live Building Info */}
+        <div className="border-b border-[#E2E8F0] pb-4 mb-4 space-y-3 relative z-20">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src="/image/logo.jpg"
+                alt="RentMaster"
+                className="h-9 w-auto object-contain rounded-lg shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="inline-block px-2.5 py-1.5 rounded-md text-xs font-semibold leading-none bg-emerald-50 text-[#059669] border border-emerald-200/70">
+                  {houseName}
+                </div>
               </div>
             </div>
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-2 sm:p-3 text-right shrink-0">
-              <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">SN#</p>
-              <p className="text-sm sm:text-lg font-black text-slate-900 tracking-tighter font-mono italic">#{((data as any).id || Date.now()).toString().slice(-6)}</p>
+
+            <div className="bg-slate-50 border border-[#E2E8F0] rounded-xl px-2.5 py-1.5 text-right shrink-0">
+              <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-[#059669]">
+                MEMO
+              </span>
+              <p className="text-xs font-bold text-[#0F172A] tabular-nums leading-tight">
+                #{serialNo}
+              </p>
+              {formattedDate && (
+                <p className="text-[10px] font-medium text-[#475569] tabular-nums mt-0.5">
+                  {formattedDate}
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:gap-4 mb-4 sm:mb-6">
-            <div className="p-2.5 sm:p-3 bg-slate-50 rounded-xl border border-slate-100 min-w-0">
-              <h4 className="text-[7px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Tenant</h4>
-              <p className="text-xs sm:text-base font-black text-slate-900 tracking-tight leading-tight truncate">{data.tenantName}</p>
-              <div className="w-full h-px bg-slate-200 my-1"></div>
-              <p className="text-[9px] font-black text-indigo-600 uppercase tracking-widest">Flat: {flatNo}</p>
+          <div className="text-xs text-[#475569] space-y-0.5">
+            <p className="break-words">
+              বাড়ির মালিক (PROPR):{' '}
+              <span className="font-semibold text-[#0F172A]">{ownerName}</span>
+            </p>
+            <p className="tabular-nums">
+              মোবাইল (CONTACT):{' '}
+              <span className="font-semibold text-[#0F172A]">{mobile}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Tenant & Period Info Cards */}
+        <div className="grid grid-cols-2 gap-3 mb-4 relative z-20">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex flex-col justify-between gap-2 min-w-0">
+            <div>
+              <p className="text-[10px] font-semibold text-[#475569] uppercase tracking-wider mb-1">
+                ভাড়াটিয়া / TENANT
+              </p>
+              <p className="text-sm font-bold text-[#0F172A] leading-snug break-words">
+                {data.tenantName}
+              </p>
             </div>
-            <div className="p-2.5 sm:p-3 bg-slate-50 rounded-xl border border-slate-100 text-right min-w-0">
-              <h4 className="text-[7px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Period</h4>
-              <p className="text-xs sm:text-base font-black text-slate-900 tracking-tight leading-tight truncate">{data.rentMonth}</p>
-              <div className="w-full h-px bg-slate-200 my-1"></div>
-              <p className="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest">{formatDate(data.paymentDate)}</p>
+            <div>
+              <div className="inline-block px-2.5 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-[#047857] text-[11px] font-bold leading-none tabular-nums">
+                FLAT: {flatNo}
+              </div>
             </div>
           </div>
 
-          <table className="w-full mb-4 sm:mb-6">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-right flex flex-col justify-between gap-2 min-w-0">
+            <div>
+              <p className="text-[10px] font-semibold text-[#475569] uppercase tracking-wider mb-1">
+                বিলের মাস / PERIOD
+              </p>
+              <p className="text-sm font-bold text-[#0F172A] leading-snug break-words">
+                {data.rentMonth}
+              </p>
+            </div>
+            {formattedDate && (
+              <p className="text-[11px] font-medium text-[#475569] tabular-nums">
+                {formattedDate}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Itemized Bill Table */}
+        <div className="relative z-20">
+          <table className="w-full mb-4">
             <thead>
-              <tr className="border-b border-slate-300">
-                <th className="text-left py-1.5 text-[8px] font-black text-slate-900 uppercase tracking-[0.15em]">Description</th>
-                <th className="text-right py-1.5 text-[8px] font-black text-slate-900 uppercase tracking-[0.15em]">Amt</th>
+              <tr className="border-b border-[#E2E8F0]">
+                <th className="text-left py-2 text-[11px] font-bold text-[#0F172A]">
+                  বিবরণ (DESCRIPTION)
+                </th>
+                <th className="text-right py-2 text-[11px] font-bold text-[#0F172A]">
+                  টাকা (AMT)
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 text-xs">
               {rows.map((row, idx) => (
-                <tr key={idx} className="group">
-                  <td className="py-2 text-[10px] sm:text-[11px] font-bold text-slate-500 group-hover:text-slate-900 transition-colors uppercase tracking-tight">{row.label}</td>
-                  <td className="py-2 text-right font-mono font-black text-slate-900 text-[11px] sm:text-[12px] tracking-tighter">
+                <tr key={idx}>
+                  <td className="py-2 text-[#475569] font-medium pr-2">{row.label}</td>
+                  <td className="py-2 text-right font-semibold text-[#0F172A] tabular-nums whitespace-nowrap">
                     {formatCurrency(row.value)}
                   </td>
                 </tr>
               ))}
             </tbody>
-            <tfoot className="border-t-2 border-slate-900">
-              <tr className="bg-slate-50/80">
-                <td className="py-2 px-2.5 sm:py-3 sm:px-3 text-[8px] sm:text-[9px] font-black text-slate-900 uppercase tracking-widest">Sub Total</td>
-                <td className="py-2 px-2.5 sm:py-3 sm:px-3 text-right font-mono text-xs sm:text-[15px] font-black text-slate-900 tracking-tighter">{formatCurrency(data.totalBill)}</td>
-              </tr>
-              <tr className="text-emerald-600">
-                <td className="py-1.5 px-2.5 sm:px-3 text-[8px] sm:text-[9px] font-black uppercase tracking-widest">Paid (-)</td>
-                <td className="py-1.5 px-2.5 sm:px-3 text-right font-mono text-xs sm:text-[13px] font-black tracking-tighter italic">{formatCurrency(data.paidAmount)}</td>
-              </tr>
-              <tr className="bg-indigo-600 text-white relative">
-                <td className="py-2.5 px-3 sm:py-4 sm:px-5 text-xs sm:text-sm font-black uppercase tracking-wider relative z-10">Balance Due</td>
-                <td className="py-2.5 px-3 sm:py-4 sm:px-5 text-right font-mono text-base sm:text-2xl font-black relative z-10 tracking-tighter">{formatCurrency(data.remainingDue)}</td>
-              </tr>
-            </tfoot>
           </table>
 
-          <div className="mt-4 sm:mt-8 text-center text-[7px] font-black text-slate-300 uppercase tracking-[0.4em] pt-3 sm:pt-4 border-t border-slate-50">
-            Digital Memo &bull; Generated Online
+          {/* Totals Section */}
+          <div className="border-t border-[#E2E8F0] pt-3 space-y-2">
+            <div className="flex items-center justify-between text-xs sm:text-sm px-1">
+              <span className="font-bold text-[#0F172A]">সর্বমোট (Sub Total)</span>
+              <span className="font-bold text-[#0F172A] tabular-nums">
+                {formatCurrency(Number(data.totalBill) || 0)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between text-xs sm:text-sm px-1 text-[#059669]">
+              <span className="font-semibold">জমা (Paid) (-)</span>
+              <span className="font-bold tabular-nums">
+                {formatCurrency(Number(data.paidAmount) || 0)}
+              </span>
+            </div>
+
+            <div
+              className={`rounded-xl overflow-hidden text-white ${
+                isPaidInFull ? 'bg-[#059669]' : 'bg-[#0F172A]'
+              }`}
+            >
+              <table className="w-full border-collapse">
+                <tbody>
+                  <tr>
+                    <td className="py-3.5 pl-4 pr-2 text-xs sm:text-sm font-bold align-middle">
+                      {isPaidInFull ? 'পরিশোধিত (PAID IN FULL)' : 'বকেয়া (BALANCE DUE)'}
+                    </td>
+                    <td className="py-3.5 pr-4 pl-2 text-right text-base sm:text-lg font-bold tabular-nums whitespace-nowrap align-middle">
+                      {isPaidInFull
+                        ? formatCurrency(0)
+                        : formatCurrency(Number(data.remainingDue) || 0)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
+        </div>
+
+        {/* Memo Footer */}
+        <div className="mt-5 pt-3 border-t border-slate-100 text-center space-y-0.5 relative z-20">
+          <p className="text-[11px] font-medium text-[#475569]">
+            ডিজিটাল মেমো &bull; RentMaster &bull; {houseName}
+          </p>
+          <p className="text-[10px] font-medium text-slate-400">
+            Developed by Md. Ruhul Amin
+          </p>
         </div>
       </div>
 
-      <div className="flex justify-center items-center no-print pb-4 sm:pb-10">
+      {/* Action Button (Outside Capture Area) */}
+      <div className="no-print pb-4">
         <button
+          type="button"
           onClick={handleSaveImage}
-          className="w-full sm:w-auto flex items-center justify-center gap-2 sm:gap-3 bg-indigo-600 hover:bg-indigo-700 text-white px-6 sm:px-10 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider sm:tracking-widest transition-all shadow-xl shadow-indigo-100"
+          className="w-full min-h-[44px] flex items-center justify-center gap-2 bg-[#059669] hover:bg-[#047857] text-white px-5 py-3 rounded-xl font-semibold text-xs sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-          Save Memo as JPG Image
+          <Download className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>মেমো ডাউনলোড করুন (SAVE MEMO AS IMAGE)</span>
         </button>
       </div>
     </div>
