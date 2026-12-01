@@ -1,181 +1,410 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import {
+  AlertCircle,
+  Calendar,
+  CheckCircle2,
+  FileText,
+  Phone,
+  RotateCcw,
+  User,
+} from 'lucide-react';
 import { BillData, CalculationResult, LandlordInfo, Tenant } from '../../types';
 import { MONTHS } from '../../utils/constants';
 import { formatCurrency } from '../../utils/formatters';
-import { InputGroup } from '../common/InputGroup';
 import { ReceiptCard } from './ReceiptCard';
 
 interface BillingCalculatorProps {
   formData: BillData;
   result: CalculationResult | null;
   editingReceiptId: string | null;
+  isSubmitting?: boolean;
   tenants: Tenant[];
   landlord: LandlordInfo;
   onInputChange: (id: keyof BillData, value: string | number) => void;
   onReset: () => void;
-  onSubmit: (e: React.FormEvent, liveTotalBill: number) => void;
+  onSubmit: (e: React.FormEvent, liveTotalBill: number) => Promise<void> | void;
 }
+
+const BILL_FIELDS: {
+  id: keyof Pick<
+    BillData,
+    | 'houseRent'
+    | 'gasBill'
+    | 'electricityBill'
+    | 'waterBill'
+    | 'wifiBill'
+    | 'garbageBill'
+    | 'previousDue'
+  >;
+  label: string;
+}[] = [
+  { id: 'houseRent', label: 'ভাড়া (Rent)' },
+  { id: 'gasBill', label: 'গ্যাস বিল (Gas)' },
+  { id: 'electricityBill', label: 'বিদ্যুৎ বিল (Electric)' },
+  { id: 'waterBill', label: 'পানি বিল (Water)' },
+  { id: 'wifiBill', label: 'ওয়াইফাই (WiFi)' },
+  { id: 'garbageBill', label: 'ময়লা বিল (Garbage)' },
+  { id: 'previousDue', label: 'বকেয়া (Arrears)' },
+];
+
+const sanitizeNonNegative = (raw: string): number => {
+  if (raw === '') return 0;
+  const parsed = parseFloat(raw);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, parsed);
+};
 
 export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
   formData,
   result,
   editingReceiptId,
+  isSubmitting = false,
   tenants,
   landlord,
   onInputChange,
   onReset,
   onSubmit,
 }) => {
+  const [validationError, setValidationError] = useState<string | null>(null);
+
   const liveTotalBill = useMemo(() => {
-    const rent = Number(formData.houseRent) || 0;
-    const gas = Number(formData.gasBill) || 0;
-    const electricity = Number(formData.electricityBill) || 0;
-    const water = Number(formData.waterBill) || 0;
-    const wifi = Number(formData.wifiBill) || 0;
-    const garbage = Number(formData.garbageBill) || 0;
-    const prevDue = Number(formData.previousDue) || 0;
+    const rent = Math.max(0, Number(formData.houseRent) || 0);
+    const gas = Math.max(0, Number(formData.gasBill) || 0);
+    const electricity = Math.max(0, Number(formData.electricityBill) || 0);
+    const water = Math.max(0, Number(formData.waterBill) || 0);
+    const wifi = Math.max(0, Number(formData.wifiBill) || 0);
+    const garbage = Math.max(0, Number(formData.garbageBill) || 0);
+    const prevDue = Math.max(0, Number(formData.previousDue) || 0);
     return rent + gas + electricity + water + wifi + garbage + prevDue;
   }, [formData]);
 
+  const paidAmount = Math.max(0, Number(formData.paidAmount) || 0);
+  const remainingDue = liveTotalBill - paidAmount;
   const selectedTenant = tenants.find((t) => t.id === Number(formData.tenantId));
 
+  const handleNumberChange = (field: keyof BillData, rawValue: string) => {
+    setValidationError(null);
+    onInputChange(field, sanitizeNonNegative(rawValue));
+  };
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.tenantId) {
+      setValidationError('অনুগ্রহ করে প্রথমে একজন ভাড়াটিয়া নির্বাচন করুন।');
+      return;
+    }
+    if (liveTotalBill <= 0) {
+      setValidationError('মোট বিল ০ টাকার বেশি হতে হবে। অনুগ্রহ করে বিলের পরিমাণ লিখুন।');
+      return;
+    }
+    setValidationError(null);
+    onSubmit(e, liveTotalBill);
+  };
+
   return (
-    <div className="space-y-6 sm:space-y-12">
-      <div className="bg-white rounded-2xl sm:rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-200 overflow-hidden no-print">
-        <form onSubmit={(e) => onSubmit(e, liveTotalBill)} className="p-4 sm:p-8 md:p-12">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 sm:mb-12 gap-4">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Billing Desk</h2>
-              <p className="text-[9px] sm:text-[10px] font-black text-indigo-500 uppercase tracking-[0.2em] mt-0.5">
-                Generate Verified Paper Memo
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onReset}
-              className="group bg-slate-50 text-slate-400 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl font-black text-[8px] sm:text-[9px] uppercase tracking-widest transition-all hover:bg-rose-50 hover:text-rose-500 flex items-center gap-2"
-            >
-              Clear Desk
-            </button>
+    <div className="space-y-8">
+      <div className="no-print space-y-6">
+        {/* Top Header */}
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
+              বিলিং ডেস্ক (Billing Desk)
+            </h1>
+            <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
+              ভেরিফায়েড ডিজিটাল ভাড়ার মেমো তৈরি করুন
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setValidationError(null);
+              onReset();
+            }}
+            className="min-h-[44px] self-start sm:self-auto px-4 py-2 rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 hover:border-slate-300 text-[#0F172A] text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+          >
+            <RotateCcw className="w-4 h-4 text-[#475569]" strokeWidth={1.75} aria-hidden="true" />
+            <span>রিসেট করুন (Clear)</span>
+          </button>
+        </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-12">
-            {/* General Info */}
-            <div className="space-y-6 sm:space-y-8">
-              <div className="bg-slate-50/50 p-4 sm:p-8 rounded-2xl sm:rounded-[2rem] border border-slate-100 space-y-4 sm:space-y-6">
-                <h3 className="text-xs sm:text-sm font-black text-slate-400 uppercase tracking-widest ml-1">
-                  Resident Profile
-                </h3>
+        {/* 2-Column SaaS Layout */}
+        <form onSubmit={handleFormSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Resident & Charges Card */}
+          <div className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 space-y-6">
+            <div className="space-y-4">
+              <h2 className="text-base font-bold text-[#0F172A] flex items-center gap-2">
+                <User className="w-4 h-4 text-[#059669]" strokeWidth={1.75} aria-hidden="true" />
+                <span>ভাড়াটিয়া ও বিলের তথ্য</span>
+              </h2>
 
-                <div className="space-y-1.5">
-                  <label className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
-                    Select Occupant
-                  </label>
-                  <div className="relative">
-                    <select
-                      className="w-full px-4 sm:px-5 py-3 sm:py-3.5 rounded-xl border-2 border-white focus:border-indigo-600 outline-none transition-all appearance-none bg-white font-bold text-slate-900 tracking-tight cursor-pointer shadow-sm text-sm"
-                      value={formData.tenantId}
-                      onChange={(e) => onInputChange('tenantId', e.target.value)}
-                      required
-                    >
-                      <option value="">Choose resident...</option>
-                      {tenants.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          [{t.flatNo}] {t.name}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="absolute right-4 sm:right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-300 group-focus-within:text-indigo-600 transition-colors">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </div>
+              <div className="space-y-1.5">
+                <label htmlFor="calc-tenant" className="text-xs font-semibold text-[#475569] block">
+                  ভাড়াটিয়া নির্বাচন করুন *
+                </label>
+                <select
+                  id="calc-tenant"
+                  value={formData.tenantId}
+                  onChange={(e) => {
+                    setValidationError(null);
+                    onInputChange('tenantId', e.target.value);
+                  }}
+                  className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-semibold text-sm text-[#0F172A] cursor-pointer transition-colors"
+                >
+                  <option value="">ভাড়াটিয়া বেছে নিন...</option>
+                  {tenants.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      [{t.flatNo}] {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Compact Resident Info Strip */}
+              {selectedTenant && (
+                <div className="bg-slate-50 border border-[#E2E8F0] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[#475569]">ফ্ল্যাট:</span>
+                    <span className="font-bold text-[#0F172A] bg-white border border-[#E2E8F0] px-2 py-0.5 rounded-md tabular-nums">
+                      {selectedTenant.flatNo}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[#475569] tabular-nums">
+                    <Phone className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="font-medium">{selectedTenant.phone || 'N/A'}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 tabular-nums">
+                    <span className="font-semibold text-[#475569]">নির্ধারিত ভাড়া:</span>
+                    <span className="font-bold text-[#059669]">
+                      {formatCurrency(selectedTenant.fixedRent || 0)}
+                    </span>
                   </div>
                 </div>
+              )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5 pt-1">
-                  <InputGroup
-                    label="Billing Month"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="rentMonth" className="text-xs font-semibold text-[#475569] block">
+                    বিলের মাস
+                  </label>
+                  <select
                     id="rentMonth"
-                    type="select"
                     value={formData.rentMonth}
-                    options={MONTHS.map((m) => `${m} ${new Date().getFullYear()}`)}
                     onChange={(e) => onInputChange('rentMonth', e.target.value)}
-                  />
-                  <InputGroup
-                    label="Payment Date"
+                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-semibold text-sm text-[#0F172A] cursor-pointer transition-colors"
+                  >
+                    {MONTHS.map((m) => {
+                      const opt = `${m} ${new Date().getFullYear()}`;
+                      return (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="paymentDate" className="text-xs font-semibold text-[#475569] flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+                    <span>পরিশোধের তারিখ</span>
+                  </label>
+                  <input
                     id="paymentDate"
                     type="date"
                     value={formData.paymentDate}
                     onChange={(e) => onInputChange('paymentDate', e.target.value)}
+                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-semibold text-sm text-[#0F172A] tabular-nums transition-colors"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Financial Info */}
-            <div className="space-y-6 sm:space-y-8">
-              <div className="bg-slate-900 p-4 sm:p-8 rounded-2xl sm:rounded-[2rem] shadow-2xl space-y-4 sm:space-y-6">
-                <h3 className="text-xs sm:text-sm font-black text-slate-500 uppercase tracking-widest ml-1">
-                  Financial Settlement
-                </h3>
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
-                  <InputGroup label="Rent" id="houseRent" value={formData.houseRent} onChange={(e) => onInputChange('houseRent', e.target.value)} />
-                  <InputGroup label="Gas" id="gasBill" value={formData.gasBill} onChange={(e) => onInputChange('gasBill', e.target.value)} />
-                  <InputGroup label="Electric" id="electricityBill" value={formData.electricityBill} onChange={(e) => onInputChange('electricityBill', e.target.value)} />
-                  <InputGroup label="Water" id="waterBill" value={formData.waterBill || 0} onChange={(e) => onInputChange('waterBill', e.target.value)} />
-                  <InputGroup label="WiFi" id="wifiBill" value={formData.wifiBill} onChange={(e) => onInputChange('wifiBill', e.target.value)} />
-                  <InputGroup label="Garbage" id="garbageBill" value={formData.garbageBill} onChange={(e) => onInputChange('garbageBill', e.target.value)} />
-                  <InputGroup label="Arrears" id="previousDue" value={formData.previousDue} onChange={(e) => onInputChange('previousDue', e.target.value)} />
-                </div>
+            <div className="border-t border-[#E2E8F0] pt-5 space-y-4">
+              <h3 className="text-sm font-bold text-[#0F172A]">বিলের বিবরণ (Bill Breakdown)</h3>
 
-                <div className="pt-4 sm:pt-6 border-t border-slate-800 flex justify-between items-center">
-                  <span className="text-[8px] sm:text-[9px] font-black text-slate-500 uppercase tracking-widest">
-                    Gross Inventory Total
-                  </span>
-                  <span className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tighter italic">
-                    {formatCurrency(liveTotalBill)}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 pt-1">
-                  <label className="text-[9px] sm:text-[10px] font-black text-emerald-500 uppercase tracking-widest ml-1">
-                    Received Payment (BDT)
-                  </label>
-                  <input
-                    type="number"
-                    value={formData.paidAmount}
-                    onChange={(e) => onInputChange('paidAmount', e.target.value)}
-                    placeholder="0"
-                    className="w-full bg-slate-800/50 border-2 border-slate-800 rounded-xl px-4 sm:px-6 py-3 sm:py-4 text-emerald-400 font-black placeholder:text-slate-700 outline-none focus:border-emerald-600 transition-all text-lg sm:text-xl tracking-tighter"
-                  />
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {BILL_FIELDS.map((field) => {
+                  const rawVal = Number(formData[field.id]) || 0;
+                  return (
+                    <div key={field.id} className="space-y-1.5">
+                      <label htmlFor={field.id} className="text-xs font-semibold text-[#475569] block">
+                        {field.label}
+                      </label>
+                      <div className="relative flex items-center">
+                        <span
+                          className="absolute left-3.5 text-sm font-bold text-[#475569] pointer-events-none select-none"
+                          aria-hidden="true"
+                        >
+                          ৳
+                        </span>
+                        <input
+                          id={field.id}
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={rawVal === 0 ? '' : rawVal}
+                          placeholder="0"
+                          onChange={(e) => handleNumberChange(field.id, e.target.value)}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault();
+                            }
+                          }}
+                          className="w-full min-h-[44px] pl-8 pr-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-bold text-sm text-[#0F172A] tabular-nums placeholder:text-slate-400 transition-colors"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="w-full mt-6 sm:mt-12 bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 sm:py-5 rounded-xl sm:rounded-2xl shadow-xl shadow-indigo-100 transition-all transform hover:scale-[1.01] active:scale-[0.98] text-[10px] sm:text-[11px] uppercase tracking-[0.2em] sm:tracking-[0.3em]"
-          >
-            {editingReceiptId ? 'Update Record' : 'Generate Memo'}
-          </button>
+          {/* Right Column: Live Settlement Summary Card (Sticky) */}
+          <div className="lg:col-span-5 lg:sticky lg:top-24 bg-white border border-[#E2E8F0] border-t-4 border-t-[#059669] rounded-2xl p-5 sm:p-6 space-y-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[#0F172A]">হিসাবের সারাংশ</h2>
+              <span className="text-xs font-medium text-[#475569]">{formData.rentMonth}</span>
+            </div>
+
+            {/* Itemized Summary */}
+            <div className="space-y-2 text-xs sm:text-sm border-b border-[#E2E8F0] pb-4">
+              {BILL_FIELDS.map((field) => {
+                const amount = Math.max(0, Number(formData[field.id]) || 0);
+                return (
+                  <div key={field.id} className="flex items-center justify-between text-[#475569]">
+                    <span>{field.label}</span>
+                    <span className="font-semibold text-[#0F172A] tabular-nums">
+                      {formatCurrency(amount)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Total Bill */}
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-[#0F172A]">মোট বিল (Total Bill)</span>
+              <span className="text-2xl font-bold text-[#0F172A] tabular-nums">
+                {formatCurrency(liveTotalBill)}
+              </span>
+            </div>
+
+            {/* Received Payment Input + Full Paid Pill */}
+            <div className="bg-slate-50 border border-[#E2E8F0] rounded-xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="paidAmount" className="text-xs font-semibold text-[#0F172A]">
+                  জমা / পরিশোধিত টাকা
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setValidationError(null);
+                    onInputChange('paidAmount', liveTotalBill);
+                  }}
+                  disabled={liveTotalBill <= 0}
+                  className="min-h-[32px] px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#047857] text-[11px] font-semibold transition-colors disabled:opacity-50"
+                >
+                  সম্পূর্ণ পরিশোধ (Full Paid)
+                </button>
+              </div>
+              <div className="relative flex items-center">
+                <span
+                  className="absolute left-3.5 text-sm font-bold text-[#059669] pointer-events-none select-none"
+                  aria-hidden="true"
+                >
+                  ৳
+                </span>
+                <input
+                  id="paidAmount"
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={paidAmount === 0 ? '' : paidAmount}
+                  placeholder="0"
+                  onChange={(e) => handleNumberChange('paidAmount', e.target.value)}
+                  onWheel={(e) => e.currentTarget.blur()}
+                  onKeyDown={(e) => {
+                    if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                      e.preventDefault();
+                    }
+                  }}
+                  className="w-full min-h-[46px] pl-8 pr-4 py-2.5 rounded-xl border border-[#E2E8F0] bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-bold text-base text-[#0F172A] tabular-nums placeholder:text-slate-400 transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Live Due Balance Badge */}
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs font-semibold text-[#475569]">বকেয়া (Due Balance)</span>
+              {remainingDue > 0 ? (
+                <span className="inline-flex items-center px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm font-bold tabular-nums">
+                  বকেয়া: {formatCurrency(remainingDue)}
+                </span>
+              ) : remainingDue < 0 ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[#047857] text-xs sm:text-sm font-bold tabular-nums">
+                  <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  অগ্রিম: {formatCurrency(Math.abs(remainingDue))}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[#047857] text-xs sm:text-sm font-bold">
+                  <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  পরিশোধিত / Paid
+                </span>
+              )}
+            </div>
+
+            {/* Inline Validation Warning */}
+            {validationError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-rose-800"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" strokeWidth={2} />
+                <span>{validationError}</span>
+              </div>
+            )}
+
+            {/* Primary Submit Button */}
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="min-h-[48px] w-full bg-[#059669] hover:bg-[#047857] text-white font-semibold py-3 px-5 rounded-xl transition-colors text-sm flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+            >
+              {isSubmitting ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>মেমো তৈরি হচ্ছে...</span>
+                </>
+              ) : (
+                <>
+                  <FileText className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>
+                    {editingReceiptId
+                      ? 'মেমো আপডেট করুন (Update Record)'
+                      : 'মেমো তৈরি করুন (Generate Memo)'}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
         </form>
       </div>
 
-      {/* Results */}
+      {/* Results Preview */}
       {result && (
         <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
+          initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="pb-12 sm:pb-20"
+          className="pb-12 sm:pb-16"
           id="receipt-section"
         >
-          <div className="text-center mb-6 sm:mb-10 no-print flex flex-col items-center gap-2">
-            <div className="h-1 w-12 bg-indigo-200 rounded-full"></div>
-            <h3 className="text-[9px] sm:text-[10px] font-black text-slate-400 uppercase tracking-[0.4em]">
-              Verified Preview
+          <div className="text-center mb-6 no-print flex flex-col items-center gap-2">
+            <div className="h-1 w-12 bg-emerald-200 rounded-full" />
+            <h3 className="text-xs font-semibold text-[#475569] uppercase tracking-widest">
+              Verified Memo Preview
             </h3>
           </div>
           <ReceiptCard

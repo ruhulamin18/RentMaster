@@ -52,6 +52,7 @@ const MainPage: React.FC = () => {
 
   const [formData, setFormData] = useState<BillData>(createInitialFormData);
   const [result, setResult] = useState<CalculationResult | null>(null);
+  const [isCalculating, setIsCalculating] = useState(false);
 
   const {
     user,
@@ -187,7 +188,12 @@ const MainPage: React.FC = () => {
     setResult(calcResult);
     setEditingReceiptId(null);
 
-    await handleSaveOrUpdateReceipt(calcResult, targetReceiptId, existingReceipt?.createdAt);
+    setIsCalculating(true);
+    try {
+      await handleSaveOrUpdateReceipt(calcResult, targetReceiptId, existingReceipt?.createdAt);
+    } finally {
+      setIsCalculating(false);
+    }
 
     setTimeout(() => {
       document.getElementById('receipt-section')?.scrollIntoView({ behavior: 'smooth' });
@@ -304,6 +310,7 @@ const MainPage: React.FC = () => {
                 formData={formData}
                 result={result}
                 editingReceiptId={editingReceiptId}
+                isSubmitting={isCalculating}
                 tenants={tenants}
                 landlord={landlord}
                 onInputChange={handleInputChange}
