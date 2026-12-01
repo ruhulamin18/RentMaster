@@ -44,10 +44,10 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
   return (
     <footer className="mt-10 sm:mt-14 bg-white border-t border-slate-200 no-print print:hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {/* Top 3-Column Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+        {/* Top Grid: 2 cols on mobile, 3 cols on desktop */}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-6 md:gap-8">
           {/* Column 1: Brand Identity */}
-          <div className="space-y-3">
+          <div className="col-span-2 md:col-span-1 space-y-3">
             <button
               type="button"
               onClick={() => handleLinkClick('search')}
@@ -66,15 +66,15 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
           </div>
 
           {/* Column 2: Quick Links */}
-          <div className="space-y-3.5">
+          <div className="col-span-1 space-y-3">
             <h3 className="text-sm font-bold text-[#0F172A]">দ্রুত লিংক</h3>
-            <ul className="space-y-2">
+            <ul className="space-y-2 text-xs sm:text-sm">
               {QUICK_LINKS.map((link) => (
                 <li key={link.tab}>
                   <button
                     type="button"
                     onClick={() => handleLinkClick(link.tab)}
-                    className="text-xs sm:text-sm font-medium text-[#475569] hover:text-[#059669] transition-colors text-left py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
+                    className="font-medium text-[#475569] hover:text-[#059669] transition-colors text-left py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
                   >
                     {link.label}
                   </button>
@@ -84,22 +84,22 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
           </div>
 
           {/* Column 3: Live Contact Info */}
-          <div className="space-y-3.5">
+          <div className="col-span-1 space-y-3 min-w-0">
             <h3 className="text-sm font-bold text-[#0F172A]">যোগাযোগ ও ঠিকানা</h3>
             <div className="space-y-2.5 text-xs sm:text-sm text-[#475569]">
-              <p className="flex items-start gap-2.5">
+              <p className="flex items-start gap-2 min-w-0">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>{address}</span>
+                <span className="break-words min-w-0">{address}</span>
               </p>
-              <p className="flex items-center gap-2.5">
-                <User className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <span className="font-semibold text-[#0F172A]">{ownerName}</span>
+              <p className="flex items-start gap-2 min-w-0">
+                <User className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="font-semibold text-[#0F172A] break-words min-w-0">{ownerName}</span>
               </p>
-              <p className="flex items-center gap-2.5">
+              <p className="flex items-center gap-2 min-w-0">
                 <Phone className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <a
                   href={`tel:${cleanMobile}`}
-                  className="font-semibold text-[#059669] hover:text-[#047857] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
+                  className="font-semibold text-[#059669] hover:text-[#047857] tabular-nums break-all transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
                 >
                   {mobile}
                 </a>
@@ -107,7 +107,6 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
             </div>
           </div>
         </div>
-
       </div>
 
       {/* Bottom Bar */}
