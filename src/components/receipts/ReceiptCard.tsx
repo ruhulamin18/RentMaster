@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
+import { toJpeg } from 'html-to-image';
 import { CalculationResult, LandlordInfo } from '../../types';
 import { subscribePublicBuildingProfile } from '../../services/publicService';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -8,12 +9,6 @@ interface ReceiptCardProps {
   data: CalculationResult;
   landlord: LandlordInfo;
   flatNo: string;
-}
-
-declare global {
-  interface Window {
-    html2canvas: any;
-  }
 }
 
 export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo }) => {
@@ -42,16 +37,16 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
       if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;
       }
-      const canvas = await window.html2canvas(element, {
-        scale: 3,
-        useCORS: true,
+      const dataUrl = await toJpeg(element, {
+        quality: 0.98,
+        pixelRatio: 3,
         backgroundColor: '#ffffff',
-        logging: false,
+        cacheBust: true,
       });
 
       const link = document.createElement('a');
       link.download = `Rent_Memo_${data.tenantName.replace(/\s+/g, '_')}_${data.rentMonth}.jpg`;
-      link.href = canvas.toDataURL('image/jpeg', 0.95);
+      link.href = dataUrl;
       link.click();
     } catch (error) {
       console.error('Error generating image:', error);
@@ -77,7 +72,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
     <div className="receipt-container w-full max-w-[440px] mx-auto space-y-4">
       <div
         ref={memoCardRef}
-        className="w-full max-w-[440px] bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden relative p-4 sm:p-6"
+        className="w-full max-w-[440px] bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden relative p-4 pb-4 sm:px-6 sm:pt-6 sm:pb-5"
       >
         {/* Paid Watermark */}
         {data.paidAmount > 0 && (
@@ -85,7 +80,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
             className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10 opacity-[0.12] -rotate-12 select-none"
             aria-hidden="true"
           >
-            <div className="border-[5px] border-[#059669] rounded-2xl px-7 py-4 flex flex-col items-center">
+            <div className="border-[5px] border-[#059669] rounded-2xl px-6 py-3 inline-flex items-center justify-center">
               <span className="text-5xl sm:text-6xl font-extrabold text-[#059669] uppercase tracking-[0.15em] leading-none">
                 PAID
               </span>
@@ -95,17 +90,17 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
 
         {/* Header & Live Building Info */}
         <div className="border-b border-[#E2E8F0] pb-4 mb-4 space-y-3 relative z-20">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <img
                 src="/image/logo.jpg"
                 alt="RentMaster"
                 className="h-9 w-auto object-contain rounded-lg shrink-0"
               />
-              <div className="min-w-0">
-                <div className="inline-block px-2.5 py-1.5 rounded-md text-xs font-semibold leading-none bg-emerald-50 text-[#059669] border border-emerald-200/70">
+              <div className="min-w-0 shrink-0">
+                <span className="inline-flex items-center justify-center whitespace-nowrap shrink-0 w-fit px-2.5 py-1.5 rounded-md text-xs font-semibold leading-none bg-emerald-50 text-[#059669] border border-emerald-200/70">
                   {houseName}
-                </div>
+                </span>
               </div>
             </div>
 
@@ -148,9 +143,9 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
               </p>
             </div>
             <div>
-              <div className="inline-block px-2.5 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-[#047857] text-[11px] font-bold leading-none tabular-nums">
+              <span className="inline-flex items-center justify-center whitespace-nowrap shrink-0 w-fit px-2.5 py-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-[#047857] text-[11px] font-bold leading-none tabular-nums">
                 FLAT: {flatNo}
-              </div>
+              </span>
             </div>
           </div>
 
@@ -213,35 +208,27 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
             </div>
 
             <div
-              className={`rounded-xl overflow-hidden text-white ${
+              className={`rounded-xl px-4 py-3 flex items-center justify-between gap-2 text-white ${
                 isPaidInFull ? 'bg-[#059669]' : 'bg-[#0F172A]'
               }`}
             >
-              <table className="w-full border-collapse">
-                <tbody>
-                  <tr>
-                    <td className="py-3.5 pl-4 pr-2 text-xs sm:text-sm font-bold align-middle">
-                      {isPaidInFull ? 'পরিশোধিত (PAID IN FULL)' : 'বকেয়া (BALANCE DUE)'}
-                    </td>
-                    <td className="py-3.5 pr-4 pl-2 text-right text-base sm:text-lg font-bold tabular-nums whitespace-nowrap align-middle">
-                      {isPaidInFull
-                        ? formatCurrency(0)
-                        : formatCurrency(Number(data.remainingDue) || 0)}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <span className="text-xs sm:text-sm font-bold leading-none">
+                {isPaidInFull ? 'পরিশোধিত (PAID IN FULL)' : 'বকেয়া (BALANCE DUE)'}
+              </span>
+              <span className="text-base sm:text-lg font-bold tabular-nums whitespace-nowrap leading-none">
+                {isPaidInFull
+                  ? formatCurrency(0)
+                  : formatCurrency(Number(data.remainingDue) || 0)}
+              </span>
             </div>
           </div>
         </div>
 
         {/* Memo Footer */}
-        <div className="mt-5 pt-3 border-t border-slate-100 text-center space-y-0.5 relative z-20">
-          <p className="text-[11px] font-medium text-[#475569]">
-            ডিজিটাল মেমো &bull; RentMaster &bull; {houseName}
-          </p>
-          <p className="text-[10px] font-medium text-slate-400">
-            Developed by Md. Ruhul Amin
+        <div className="mt-3 text-center relative z-20">
+          <p className="text-[11px] text-slate-400">
+            Developed by{' '}
+            <span className="font-medium text-slate-500">Md. Ruhul Amin</span>
           </p>
         </div>
       </div>
