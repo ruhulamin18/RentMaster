@@ -435,7 +435,7 @@ const MainPage: React.FC = () => {
         />
       </main>
 
-      <Footer />
+      <Footer landlord={landlord} onNavigate={setActiveTab} />
     </div>
   );
 };
