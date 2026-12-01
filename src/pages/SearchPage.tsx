@@ -6,14 +6,12 @@ import {
   Eye,
   Home,
   Phone,
-  Rocket,
   Search,
   ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
   Users,
   X,
-  Zap,
 } from 'lucide-react';
 import { ReceiptRecord, Tenant } from '../types';
 import { formatCurrency } from '../utils/formatters';
@@ -271,55 +269,39 @@ export const SearchPage: React.FC<SearchPageProps> = ({
         </div>
       </section>
 
-      {/* Quick Flat Selector & Callout Card */}
+      {/* Quick Flat Selector Card */}
       <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-3 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="w-1 h-4 bg-[#059669] rounded-full" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-[#0F172A]">দ্রুত ফ্ল্যাট নির্বাচন করুন</h2>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {sortedFlats.map((flat) => {
-                const isSelected = searchQuery.trim().toLowerCase() === flat.toLowerCase();
-                return (
-                  <button
-                    key={flat}
-                    type="button"
-                    onClick={() => handleQuickFlatSelect(flat)}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-sm font-semibold tabular-nums transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-1 ${
-                      isSelected
-                        ? 'bg-[#059669] text-white border-[#059669]'
-                        : 'bg-white text-[#0F172A] border-slate-200 hover:border-slate-400 hover:bg-slate-50'
-                    }`}
-                  >
-                    <Building2
-                      className={`w-3.5 h-3.5 shrink-0 ${
-                        isSelected ? 'text-white' : 'text-slate-400'
-                      }`}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <span>{flat}</span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <span className="w-1 h-4 bg-[#059669] rounded-full" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-[#0F172A]">দ্রুত ফ্ল্যাট নির্বাচন করুন</h2>
           </div>
 
-          {/* Right Callout */}
-          <div className="lg:border-l border-slate-200 lg:pl-6 flex items-center gap-3.5 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0">
-            <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-600 flex items-center justify-center shrink-0">
-              <Rocket className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span>দ্রুত খোঁজ, দ্রুত সেবা</span>
-              </p>
-              <p className="text-xs text-[#475569] mt-0.5">মাত্র কয়েক ক্লিকে আপনার তথ্য!</p>
-            </div>
+          <div className="flex flex-wrap gap-2">
+            {sortedFlats.map((flat) => {
+              const isSelected = searchQuery.trim().toLowerCase() === flat.toLowerCase();
+              return (
+                <button
+                  key={flat}
+                  type="button"
+                  onClick={() => handleQuickFlatSelect(flat)}
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl border text-sm font-semibold tabular-nums transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-1 ${
+                    isSelected
+                      ? 'bg-[#059669] text-white border-[#059669]'
+                      : 'bg-white text-[#0F172A] border-slate-200 hover:border-slate-400 hover:bg-slate-50'
+                  }`}
+                >
+                  <Building2
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      isSelected ? 'text-white' : 'text-slate-400'
+                    }`}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{flat}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
