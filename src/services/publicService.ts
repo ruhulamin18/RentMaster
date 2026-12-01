@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDocs,
@@ -18,8 +19,11 @@ import {
   BuildingRuleItem,
   LandlordInfo,
   NoticeItem,
+  ReceiptRecord,
   VacantFlatItem,
 } from '../types';
+import { normalizePhone, normalizeStr } from '../utils/searchHelpers';
+import { getRecordTimestamp } from '../utils/formatters';
 
 const toMillis = (ts: any): number => {
   if (!ts) return 0;
@@ -218,4 +222,48 @@ export const updateBuildingRule = async (
 
 export const deleteBuildingRule = async (id: string): Promise<void> => {
   await deleteDoc(doc(db, 'building_rules', id));
+};
+
+// Tenant Portal Receipt Lookup (collectionGroup 'receipts')
+const stripBDCountryCode = (digits: string): string => digits.replace(/^88(?=0)/, '');
+
+export const fetchTenantReceipts = async (
+  flatInput: string,
+  mobileInput: string
+): Promise<ReceiptRecord[]> => {
+  const flatNorm = normalizeStr(flatInput.trim());
+  const mobileNorm = stripBDCountryCode(normalizePhone(mobileInput.trim()));
+
+  if (!flatNorm || !mobileNorm) return [];
+
+  try {
+    const receiptsRef = collectionGroup(db, 'receipts');
+    const flatQuery = query(receiptsRef, where('flatNoNorm', '==', flatNorm), limit(200));
+    let snap = await getDocs(flatQuery);
+
+    if (snap.empty) {
+      snap = await getDocs(receiptsRef);
+    }
+
+    const matched = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as ReceiptRecord))
+      .filter((r) => {
+        const recFlat = r.flatNoNorm || normalizeStr(r.flatNo);
+        if (recFlat !== flatNorm) return false;
+
+        const recPhone = stripBDCountryCode(
+          r.tenantPhoneNorm || normalizePhone(r.tenantPhone || r.phone || '')
+        );
+        return Boolean(recPhone && recPhone === mobileNorm);
+      });
+
+    return matched.sort(
+      (a, b) =>
+        getRecordTimestamp(b.createdAt, b.paymentDate) -
+        getRecordTimestamp(a.createdAt, a.paymentDate)
+    );
+  } catch (error) {
+    console.error('fetchTenantReceipts error:', error);
+    return [];
+  }
 };

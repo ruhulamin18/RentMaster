@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BillData, CalculationResult, ReceiptRecord, Tab, Tenant } from '../types';
+import { BillData, CalculationResult, ReceiptRecord, Tab, Tenant, TenantSession } from '../types';
 import { MONTHS } from '../utils/constants';
 import { getRecordTimestamp } from '../utils/formatters';
 import { useAuthAndData } from '../hooks/useAuthAndData';
@@ -19,6 +19,21 @@ import { NoticesView } from '../components/public/NoticesView';
 import { VacantFlatsView } from '../components/public/VacantFlatsView';
 import { RulesView } from '../components/public/RulesView';
 import { ContactView } from '../components/public/ContactView';
+import { TenantPortalView } from '../components/tenant/TenantPortalView';
+
+const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
+
+const getStoredTenantSession = (): TenantSession | null => {
+  try {
+    const raw = localStorage.getItem(TENANT_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as TenantSession;
+    if (parsed && parsed.flatNo && parsed.mobile) return parsed;
+  } catch (e) {
+    console.error('Failed to read tenant session:', e);
+  }
+  return null;
+};
 
 const createInitialFormData = (): BillData => ({
   tenantId: '',
@@ -49,6 +64,7 @@ const MainPage: React.FC = () => {
   const [receiptToDelete, setReceiptToDelete] = useState<ReceiptRecord | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptRecord | null>(null);
+  const [tenantSession, setTenantSession] = useState<TenantSession | null>(getStoredTenantSession);
 
   const [formData, setFormData] = useState<BillData>(createInitialFormData);
   const [result, setResult] = useState<CalculationResult | null>(null);
@@ -223,6 +239,7 @@ const MainPage: React.FC = () => {
         user={user}
         isAdmin={isAdmin}
         isSigningIn={isSigningIn}
+        tenantSession={tenantSession}
         onSignIn={handleSignIn}
         onRequestLogout={() => setShowLogoutConfirm(true)}
       />
@@ -328,6 +345,21 @@ const MainPage: React.FC = () => {
             {activeTab === 'rules' && <RulesView />}
 
             {activeTab === 'contact' && <ContactView landlord={landlord} />}
+
+            {activeTab === 'tenant-portal' && (
+              <TenantPortalView
+                session={tenantSession}
+                onLoginSuccess={(nextSession) => {
+                  localStorage.setItem(TENANT_SESSION_KEY, JSON.stringify(nextSession));
+                  setTenantSession(nextSession);
+                }}
+                onLogout={() => {
+                  localStorage.removeItem(TENANT_SESSION_KEY);
+                  setTenantSession(null);
+                }}
+                onViewReceipt={setViewingReceipt}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
 

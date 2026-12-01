@@ -15,7 +15,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { LandlordInfo, Tab } from '../../types';
+import { LandlordInfo, Tab, TenantSession } from '../../types';
 
 interface HeaderProps {
   activeTab: Tab;
@@ -24,6 +24,7 @@ interface HeaderProps {
   user: FirebaseUser | null;
   isAdmin: boolean;
   isSigningIn: boolean;
+  tenantSession?: TenantSession | null;
   onSignIn: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onRequestLogout: () => void;
 }
@@ -107,18 +108,15 @@ export const Header: React.FC<HeaderProps> = ({
   user,
   isAdmin,
   isSigningIn,
+  tenantSession,
   onSignIn,
   onRequestLogout,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const handleTenantPortalClick = () => {
-    setActiveTab('search');
+    setActiveTab('tenant-portal');
     setIsMenuOpen(false);
-    setTimeout(() => {
-      const input = document.getElementById('tenant-search-input');
-      input?.focus();
-    }, 50);
   };
 
   const displayName = user?.displayName?.split(' ')[0] || 'Admin';
@@ -212,9 +210,13 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={handleTenantPortalClick}
-                className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-300 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
+                className={`min-h-[40px] px-3 py-2 rounded-lg border text-xs xl:text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 ${
+                  tenantSession
+                    ? 'border-emerald-200 bg-emerald-50 text-[#047857] hover:bg-emerald-100 font-semibold'
+                    : 'border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-300'
+                }`}
               >
-                ভাড়াটিয়া লগইন
+                {tenantSession ? `আমার পোর্টাল (${tenantSession.flatNo})` : 'ভাড়াটিয়া লগইন'}
               </button>
               <button
                 type="button"
@@ -302,9 +304,13 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     type="button"
                     onClick={handleTenantPortalClick}
-                    className="min-h-[44px] bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 py-2 px-3 rounded-lg font-medium text-xs transition-colors"
+                    className={`min-h-[44px] border py-2 px-3 rounded-lg font-medium text-xs transition-colors ${
+                      tenantSession
+                        ? 'bg-emerald-50 border-emerald-200 text-[#047857] font-semibold'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
                   >
-                    ভাড়াটিয়া লগইন
+                    {tenantSession ? `আমার পোর্টাল (${tenantSession.flatNo})` : 'ভাড়াটিয়া লগইন'}
                   </button>
                   <button
                     type="button"

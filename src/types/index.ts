@@ -94,6 +94,12 @@ export interface BuildingRuleItem {
   updatedAt?: any;
 }
 
+export interface TenantSession {
+  flatNo: string;
+  mobile: string;
+  tenantName: string;
+}
+
 export type Tab =
   | 'search'
   | 'calculator'
@@ -101,6 +107,7 @@ export type Tab =
   | 'vacant'
   | 'rules'
   | 'contact'
+  | 'tenant-portal'
   | 'history'
   | 'tenants'
   | 'landlord';

@@ -1,0 +1,433 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  Eye,
+  LogIn,
+  LogOut,
+  Phone,
+  Receipt,
+  Wallet,
+} from 'lucide-react';
+import { ReceiptRecord, TenantSession } from '../../types';
+import { fetchTenantReceipts } from '../../services/publicService';
+import { formatCurrency } from '../../utils/formatters';
+
+interface TenantPortalViewProps {
+  session: TenantSession | null;
+  onLoginSuccess: (session: TenantSession) => void;
+  onLogout: () => void;
+  onViewReceipt: (receipt: ReceiptRecord) => void;
+}
+
+const getStatusBadge = (rec: ReceiptRecord) => {
+  const due = Number(rec.remainingDue) || 0;
+  const paid = Number(rec.paidAmount) || 0;
+
+  if (due <= 0) {
+    return {
+      label: 'পরিশোধিত',
+      classes: 'bg-emerald-50 text-[#047857] border border-emerald-200',
+    };
+  }
+  if (paid > 0) {
+    return {
+      label: 'আংশিক',
+      classes: 'bg-amber-50 text-amber-800 border border-amber-200',
+    };
+  }
+  return {
+    label: 'বকেয়া',
+    classes: 'bg-rose-50 text-rose-700 border border-rose-200',
+  };
+};
+
+export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
+  session,
+  onLoginSuccess,
+  onLogout,
+  onViewReceipt,
+}) => {
+  const [flatInput, setFlatInput] = useState('');
+  const [mobileInput, setMobileInput] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  const [receipts, setReceipts] = useState<ReceiptRecord[]>([]);
+  const [isLoadingReceipts, setIsLoadingReceipts] = useState(false);
+
+  useEffect(() => {
+    if (!session) {
+      setReceipts([]);
+      return;
+    }
+
+    let active = true;
+    const load = async () => {
+      setIsLoadingReceipts(true);
+      const data = await fetchTenantReceipts(session.flatNo, session.mobile);
+      if (!active) return;
+      setReceipts(data);
+      setIsLoadingReceipts(false);
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [session]);
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanFlat = flatInput.trim();
+    const cleanMobile = mobileInput.trim();
+    if (!cleanFlat || !cleanMobile) {
+      setLoginError('সঠিক ফ্ল্যাট নম্বর ও মোবাইল নম্বর দিন। কোনো রেকর্ড পাওয়া যায়নি।');
+      return;
+    }
+
+    setLoginError('');
+    setIsLoggingIn(true);
+    try {
+      const matched = await fetchTenantReceipts(cleanFlat, cleanMobile);
+      if (matched.length === 0) {
+        setLoginError('সঠিক ফ্ল্যাট নম্বর ও মোবাইল নম্বর দিন। কোনো রেকর্ড পাওয়া যায়নি।');
+        setIsLoggingIn(false);
+        return;
+      }
+
+      const latest = matched[0];
+      const nextSession: TenantSession = {
+        flatNo: latest.flatNo || cleanFlat.toUpperCase(),
+        mobile: latest.tenantPhone || latest.phone || cleanMobile,
+        tenantName: latest.tenantName || 'ভাড়াটিয়া',
+      };
+
+      setReceipts(matched);
+      onLoginSuccess(nextSession);
+    } catch (err) {
+      console.error('Tenant login failed:', err);
+      setLoginError('সঠিক ফ্ল্যাট নম্বর ও মোবাইল নম্বর দিন। কোনো রেকর্ড পাওয়া যায়নি।');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const summary = useMemo(() => {
+    const latest = receipts[0] || null;
+    const currentDue = latest ? Math.max(0, Number(latest.remainingDue) || 0) : 0;
+    const totalPaid = receipts.reduce(
+      (sum, rec) => sum + (Number(rec.paidAmount) || 0),
+      0
+    );
+    return {
+      latest,
+      currentDue,
+      totalPaid,
+    };
+  }, [receipts]);
+
+  // Login View
+  if (!session) {
+    return (
+      <section className="max-w-md mx-auto py-8 sm:py-14">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="space-y-2">
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#059669] flex items-center justify-center">
+              <Building2 className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
+              ভাড়াটিয়া পোর্টাল (Tenant Login)
+            </h1>
+            <p className="text-xs sm:text-sm text-[#475569]">
+              আপনার ফ্ল্যাট নম্বর ও মোবাইল নম্বর দিয়ে লগইন করে সব মাসের ভাড়ার হিসাব ও রশিদ দেখুন।
+            </p>
+          </div>
+
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="tenant-login-flat" className="text-xs font-semibold text-[#475569] block">
+                ফ্ল্যাট নম্বর (Flat No) *
+              </label>
+              <input
+                id="tenant-login-flat"
+                type="text"
+                value={flatInput}
+                onChange={(e) => {
+                  setLoginError('');
+                  setFlatInput(e.target.value);
+                }}
+                placeholder="যেমন: 2A"
+                required
+                className="w-full min-h-[46px] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-4 py-2.5 text-sm sm:text-base font-semibold text-[#0F172A] outline-none focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 transition-all placeholder:text-slate-400"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="tenant-login-mobile" className="text-xs font-semibold text-[#475569] block">
+                মোবাইল নম্বর (Mobile Number) *
+              </label>
+              <input
+                id="tenant-login-mobile"
+                type="tel"
+                value={mobileInput}
+                onChange={(e) => {
+                  setLoginError('');
+                  setMobileInput(e.target.value);
+                }}
+                placeholder="যেমন: 017..."
+                required
+                className="w-full min-h-[46px] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-4 py-2.5 text-sm sm:text-base font-semibold text-[#0F172A] tabular-nums outline-none focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 transition-all placeholder:text-slate-400"
+              />
+            </div>
+
+            {loginError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-rose-800"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" strokeWidth={2} />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isLoggingIn}
+              className="min-h-[46px] w-full bg-[#059669] hover:bg-[#047857] text-white font-semibold py-2.5 px-5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+            >
+              {isLoggingIn ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>যাচাই করা হচ্ছে...</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>পোর্টালে প্রবেশ করুন</span>
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
+  // Tenant Dashboard View
+  const latestBadge = summary.latest ? getStatusBadge(summary.latest) : null;
+
+  return (
+    <section className="max-w-5xl mx-auto space-y-6">
+      {/* Top Header */}
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
+              স্বাগতম, {session.tenantName}
+            </h1>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/70 text-[#059669] text-xs font-bold tabular-nums">
+              ফ্ল্যাট {session.flatNo}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-[#475569] flex items-center gap-1.5 tabular-nums">
+            <Phone className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+            <span>{session.mobile}</span>
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onLogout}
+          className="min-h-[44px] self-start sm:self-auto px-4 py-2 rounded-xl border border-[#E2E8F0] bg-white hover:bg-rose-50 hover:border-rose-200 text-[#0F172A] hover:text-rose-700 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+        >
+          <LogOut className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          <span>লগআউট</span>
+        </button>
+      </div>
+
+      {/* 3 Compact Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
+            <span>সর্বশেষ মাস</span>
+            <Calendar className="w-4 h-4 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <p className="text-lg font-bold text-[#0F172A] truncate">
+            {summary.latest ? summary.latest.rentMonth : '—'}
+          </p>
+          {latestBadge && (
+            <span className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold ${latestBadge.classes}`}>
+              {latestBadge.label}
+            </span>
+          )}
+        </div>
+
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
+            <span>মোট বকেয়া</span>
+            <Wallet className="w-4 h-4 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <p
+            className={`text-2xl font-bold tabular-nums ${
+              summary.currentDue > 0 ? 'text-rose-600' : 'text-[#059669]'
+            }`}
+          >
+            {summary.currentDue > 0 ? formatCurrency(summary.currentDue) : '৳ ০'}
+          </p>
+          <p className="text-xs text-[#475569]">
+            {summary.currentDue > 0 ? 'বকেয়া পরিশোধযোগ্য' : 'কোনো বকেয়া নেই'}
+          </p>
+        </div>
+
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
+            <span>মোট পরিশোধিত</span>
+            <CheckCircle2 className="w-4 h-4 text-[#059669]" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <p className="text-2xl font-bold text-[#0F172A] tabular-nums">
+            {formatCurrency(summary.totalPaid)}
+          </p>
+          <p className="text-xs text-[#475569] tabular-nums">
+            মোট {receipts.length} টি রশিদ
+          </p>
+        </div>
+      </div>
+
+      {/* Rent History List / Table */}
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-[#E2E8F0] flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-bold text-[#0F172A] flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-[#059669]" strokeWidth={1.75} aria-hidden="true" />
+            <span>ভাড়ার সম্পূর্ণ হিস্ট্রি</span>
+          </h2>
+          <span className="text-xs font-semibold text-[#475569] tabular-nums">
+            {receipts.length} টি রেকর্ড
+          </span>
+        </div>
+
+        {isLoadingReceipts ? (
+          <div className="py-14 text-center space-y-3">
+            <div className="w-8 h-8 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-sm font-medium text-[#475569]">ভাড়ার হিস্ট্রি লোড হচ্ছে...</p>
+          </div>
+        ) : receipts.length === 0 ? (
+          <div className="p-8 text-center text-sm text-[#475569]">
+            এই ফ্ল্যাটের জন্য এখনো কোনো রশিদ পাওয়া যায়নি।
+          </div>
+        ) : (
+          <>
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-slate-50 border-b border-[#E2E8F0] text-xs font-semibold text-[#475569]">
+                  <tr>
+                    <th className="px-6 py-3.5">বিলের মাস</th>
+                    <th className="px-6 py-3.5">পরিশোধের তারিখ</th>
+                    <th className="px-6 py-3.5 text-right">মোট বিল</th>
+                    <th className="px-6 py-3.5 text-right">পরিশোধিত</th>
+                    <th className="px-6 py-3.5 text-right">বকেয়া</th>
+                    <th className="px-6 py-3.5">অবস্থা</th>
+                    <th className="px-6 py-3.5 text-right">অ্যাকশন</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] text-sm">
+                  {receipts.map((rec) => {
+                    const badge = getStatusBadge(rec);
+                    const due = Number(rec.remainingDue) || 0;
+                    return (
+                      <tr key={rec.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-4 font-bold text-[#0F172A]">{rec.rentMonth}</td>
+                        <td className="px-6 py-4 text-[#475569] tabular-nums">{rec.paymentDate}</td>
+                        <td className="px-6 py-4 text-right font-semibold text-[#0F172A] tabular-nums">
+                          {formatCurrency(rec.totalBill)}
+                        </td>
+                        <td className="px-6 py-4 text-right font-semibold text-[#059669] tabular-nums">
+                          {formatCurrency(rec.paidAmount)}
+                        </td>
+                        <td
+                          className={`px-6 py-4 text-right font-semibold tabular-nums ${
+                            due > 0 ? 'text-rose-600' : 'text-[#475569]'
+                          }`}
+                        >
+                          {formatCurrency(due)}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold ${badge.classes}`}>
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => onViewReceipt(rec)}
+                            className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+                          >
+                            <Eye className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>রশিদ দেখুন</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Stacked Cards */}
+            <div className="md:hidden divide-y divide-[#E2E8F0]">
+              {receipts.map((rec) => {
+                const badge = getStatusBadge(rec);
+                const due = Number(rec.remainingDue) || 0;
+                return (
+                  <div key={rec.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-[#0F172A]">{rec.rentMonth}</p>
+                        <p className="text-xs text-[#475569] tabular-nums mt-0.5">{rec.paymentDate}</p>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-md text-xs font-semibold ${badge.classes}`}>
+                        {badge.label}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 bg-slate-50 border border-[#E2E8F0] rounded-xl p-2.5 text-xs">
+                      <div>
+                        <p className="text-[#475569]">মোট বিল</p>
+                        <p className="font-bold text-[#0F172A] tabular-nums mt-0.5">
+                          {formatCurrency(rec.totalBill)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[#475569]">পরিশোধিত</p>
+                        <p className="font-bold text-[#059669] tabular-nums mt-0.5">
+                          {formatCurrency(rec.paidAmount)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[#475569]">বকেয়া</p>
+                        <p className={`font-bold tabular-nums mt-0.5 ${due > 0 ? 'text-rose-600' : 'text-[#475569]'}`}>
+                          {formatCurrency(due)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onViewReceipt(rec)}
+                      className="min-h-[44px] w-full bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold py-2 px-4 rounded-xl inline-flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Eye className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span>রশিদ দেখুন</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+};
