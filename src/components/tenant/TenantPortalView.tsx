@@ -17,7 +17,7 @@ import {
   fetchTenantReceipts,
   subscribePublicBuildingProfile,
 } from '../../services/publicService';
-import { formatCurrency } from '../../utils/formatters';
+import { cleanPhoneNumber, formatCurrency } from '../../utils/formatters';
 
 interface TenantPortalViewProps {
   session: TenantSession | null;
@@ -157,88 +157,128 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
     };
   }, [receipts]);
 
+  const houseName = buildingProfile?.houseName || 'Hazi Vila';
+  const ownerTel = cleanPhoneNumber(buildingProfile?.mobile || '01712011254') || '01712011254';
+
   // Login View
   if (!session) {
     return (
-      <section className="max-w-md mx-auto py-8 sm:py-14">
-        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8 space-y-6">
-          <div className="space-y-2">
-            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#059669] flex items-center justify-center">
-              <Building2 className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+      <section className="py-8 sm:py-14 px-1">
+        <div className="w-full max-w-[500px] mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="h-1.5 w-full bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500" />
+
+          <div className="p-6 sm:p-8">
+            <div className="flex items-center gap-3">
+              <img
+                src="/image/logo1.jpg"
+                alt="RentMaster Logo"
+                className="h-11 w-auto object-contain shrink-0"
+              />
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-600 truncate">
+                {houseName} &bull; ভাড়াটিয়া পোর্টাল
+              </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
-              ভাড়াটিয়া পোর্টাল (Tenant Login)
+
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-4 tracking-tight">
+              ভাড়াটিয়া পোর্টাল
             </h1>
-            <p className="text-xs sm:text-sm text-[#475569]">
-              আপনার ফ্ল্যাট নম্বর ও মোবাইল নম্বর দিয়ে লগইন করে সব মাসের ভাড়ার হিসাব ও রশিদ দেখুন।
+            <p className="text-sm text-slate-500 mt-1.5 leading-relaxed">
+              আপনার ফ্ল্যাট ও মোবাইল নম্বর দিয়ে সব মাসের ভাড়ার হিসাব ও ডিজিটাল রশিদ দেখুন।
             </p>
-          </div>
 
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="tenant-login-flat" className="text-xs font-semibold text-[#475569] block">
-                ফ্ল্যাট নম্বর (Flat No) *
-              </label>
-              <input
-                id="tenant-login-flat"
-                type="text"
-                value={flatInput}
-                onChange={(e) => {
-                  setLoginError('');
-                  setFlatInput(e.target.value);
-                }}
-                placeholder="যেমন: 2A"
-                required
-                className="w-full min-h-[46px] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-4 py-2.5 text-sm sm:text-base font-semibold text-[#0F172A] outline-none focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 transition-all placeholder:text-slate-400"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="tenant-login-mobile" className="text-xs font-semibold text-[#475569] block">
-                মোবাইল নম্বর (Mobile Number) *
-              </label>
-              <input
-                id="tenant-login-mobile"
-                type="tel"
-                value={mobileInput}
-                onChange={(e) => {
-                  setLoginError('');
-                  setMobileInput(e.target.value);
-                }}
-                placeholder="যেমন: 017..."
-                required
-                className="w-full min-h-[46px] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-4 py-2.5 text-sm sm:text-base font-semibold text-[#0F172A] tabular-nums outline-none focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 transition-all placeholder:text-slate-400"
-              />
-            </div>
-
-            {loginError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-rose-800"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" strokeWidth={2} />
-                <span>{loginError}</span>
+            <form onSubmit={handleLoginSubmit} className="space-y-4 mt-6">
+              <div className="space-y-1.5">
+                <label htmlFor="tenant-login-flat" className="text-xs font-semibold text-slate-700 block">
+                  ফ্ল্যাট নম্বর (Flat No)
+                </label>
+                <div className="relative flex items-center">
+                  <Building2
+                    className="w-[18px] h-[18px] text-slate-400 absolute left-3.5 pointer-events-none"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="tenant-login-flat"
+                    type="text"
+                    value={flatInput}
+                    onChange={(e) => {
+                      setLoginError('');
+                      setFlatInput(e.target.value.toUpperCase());
+                    }}
+                    placeholder="যেমন: 2A"
+                    required
+                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-slate-50/70 border border-slate-200 text-sm sm:text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all"
+                  />
+                </div>
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={isLoggingIn}
-              className="min-h-[46px] w-full bg-[#059669] hover:bg-[#047857] text-white font-semibold py-2.5 px-5 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
-            >
-              {isLoggingIn ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>যাচাই করা হচ্ছে...</span>
-                </>
-              ) : (
-                <>
-                  <LogIn className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-                  <span>পোর্টালে প্রবেশ করুন</span>
-                </>
+              <div className="space-y-1.5">
+                <label htmlFor="tenant-login-mobile" className="text-xs font-semibold text-slate-700 block">
+                  মোবাইল নম্বর (Mobile Number)
+                </label>
+                <div className="relative flex items-center">
+                  <Phone
+                    className="w-[18px] h-[18px] text-slate-400 absolute left-3.5 pointer-events-none"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="tenant-login-mobile"
+                    type="tel"
+                    inputMode="tel"
+                    value={mobileInput}
+                    onChange={(e) => {
+                      setLoginError('');
+                      setMobileInput(e.target.value);
+                    }}
+                    placeholder="যেমন: 017XXXXXXXX"
+                    required
+                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-slate-50/70 border border-slate-200 text-sm sm:text-base font-semibold text-slate-900 tabular-nums placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              {loginError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-rose-800"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" strokeWidth={2} />
+                  <span>{loginError}</span>
+                </div>
               )}
-            </button>
-          </form>
+
+              <button
+                type="submit"
+                disabled={isLoggingIn}
+                className="w-full min-h-[48px] mt-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+              >
+                {isLoggingIn ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>যাচাই করা হচ্ছে...</span>
+                  </>
+                ) : (
+                  <>
+                    <LogIn className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                    <span>পোর্টালে প্রবেশ করুন</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="border-t border-slate-100 mt-6 pt-4">
+              <p className="text-xs text-slate-500 text-center leading-relaxed">
+                তথ্য মিলছে না বা নম্বর পরিবর্তন করেছেন?{' '}
+                <a
+                  href={`tel:${ownerTel}`}
+                  className="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline"
+                >
+                  মালিকের সাথে যোগাযোগ করুন
+                </a>
+              </p>
+            </div>
+          </div>
         </div>
       </section>
     );
