@@ -65,6 +65,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
   ];
 
   const isPaidInFull = (Number(data.remainingDue) || 0) <= 0;
+  const isLatePaid = Boolean(data.isLatePaid) && isPaidInFull;
   const serialNo = ((data as any).id || Date.now()).toString().slice(-6);
   const formattedDate = formatDate(data.paymentDate);
 
@@ -209,12 +210,23 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
 
             <div
               className={`rounded-xl px-4 py-3 flex items-center justify-between gap-2 text-white ${
-                isPaidInFull ? 'bg-[#059669]' : 'bg-[#0F172A]'
+                isLatePaid ? 'bg-amber-600' : isPaidInFull ? 'bg-[#059669]' : 'bg-[#0F172A]'
               }`}
             >
-              <span className="text-xs sm:text-sm font-bold leading-none">
-                {isPaidInFull ? 'পরিশোধিত (PAID IN FULL)' : 'বকেয়া (BALANCE DUE)'}
-              </span>
+              <div>
+                <span className="text-xs sm:text-sm font-bold leading-none block">
+                  {isLatePaid
+                    ? 'পরিশোধিত (বিলম্বে)'
+                    : isPaidInFull
+                    ? 'পরিশোধিত (PAID IN FULL)'
+                    : 'বকেয়া (BALANCE DUE)'}
+                </span>
+                {isLatePaid && data.settledInMonth && (
+                  <span className="text-[10px] font-medium text-amber-100 block mt-1 leading-none">
+                    {data.settledInMonth}-এ পরিশোধিত
+                  </span>
+                )}
+              </div>
               <span className="text-base sm:text-lg font-bold tabular-nums whitespace-nowrap leading-none">
                 {isPaidInFull
                   ? formatCurrency(0)

@@ -117,8 +117,22 @@ export const BillingHistory: React.FC<BillingHistoryProps> = ({
                           {rec.flatNo}
                         </div>
                         <div>
-                          <h4 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">{rec.tenantName}</h4>
-                          <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest">{rec.paymentDate}</p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">{rec.tenantName}</h4>
+                            {rec.isLatePaid && (Number(rec.remainingDue) || 0) <= 0 && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
+                                পরিশোধিত (বিলম্বে)
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                            {rec.paymentDate}
+                            {rec.isLatePaid && rec.settledInMonth && (
+                              <span className="ml-2 text-amber-700 normal-case">
+                                ({rec.settledInMonth}-এ পরিশোধিত)
+                              </span>
+                            )}
+                          </p>
                         </div>
                       </div>
                     </div>

@@ -19,6 +19,7 @@ interface BillingCalculatorProps {
   result: CalculationResult | null;
   editingReceiptId: string | null;
   isSubmitting?: boolean;
+  autoFilledFromMonth?: string | null;
   tenants: Tenant[];
   landlord: LandlordInfo;
   onInputChange: (id: keyof BillData, value: string | number) => void;
@@ -60,6 +61,7 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
   result,
   editingReceiptId,
   isSubmitting = false,
+  autoFilledFromMonth = null,
   tenants,
   landlord,
   onInputChange,
@@ -255,6 +257,11 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
                           className="w-full min-h-[44px] pl-8 pr-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-bold text-sm text-[#0F172A] tabular-nums placeholder:text-slate-400 transition-colors"
                         />
                       </div>
+                      {field.id === 'previousDue' && autoFilledFromMonth && rawVal > 0 && (
+                        <p className="text-[11px] font-medium text-amber-700 mt-1">
+                          আগের মাস ({autoFilledFromMonth}) থেকে বকেয়া যুক্ত হয়েছে
+                        </p>
+                      )}
                     </div>
                   );
                 })}

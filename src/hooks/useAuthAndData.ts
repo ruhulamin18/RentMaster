@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { getRedirectResult, onAuthStateChanged, User } from 'firebase/auth';
+import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import {
   auth,
+  db,
   getLandlordInfo,
   logout,
   removeReceipt,
@@ -280,6 +282,20 @@ export const useAuthAndData = () => {
     targetReceiptId: string | null,
     existingCreatedAt?: any
   ) => {
+    const shouldSettlePrevious =
+      (Number(calcResult.remainingDue) || 0) <= 0 ||
+      ((Number(calcResult.previousDue) || 0) > 0 &&
+        (Number(calcResult.paidAmount) || 0) >= (Number(calcResult.previousDue) || 0));
+
+    const earlierUnpaidReceipts = shouldSettlePrevious
+      ? receipts.filter(
+          (r) =>
+            r.id !== targetReceiptId &&
+            Number(r.tenantId) === Number(calcResult.tenantId) &&
+            (Number(r.remainingDue) || 0) > 0
+        )
+      : [];
+
     if (isAdmin && user) {
       const receiptData = {
         ...calcResult,
@@ -290,6 +306,21 @@ export const useAuthAndData = () => {
       } else {
         await saveReceipt(user.uid, calcResult, landlord);
       }
+
+      if (earlierUnpaidReceipts.length > 0) {
+        const batch = writeBatch(db);
+        earlierUnpaidReceipts.forEach((oldRec) => {
+          const ref = doc(db, `users/${user.uid}/receipts/${oldRec.id}`);
+          batch.update(ref, {
+            remainingDue: 0,
+            paidAmount: Number(oldRec.totalBill) || 0,
+            isLatePaid: true,
+            settledInMonth: calcResult.rentMonth,
+            updatedAt: serverTimestamp(),
+          });
+        });
+        await batch.commit();
+      }
     } else {
       const guestReceiptId = targetReceiptId || `guest_${Date.now()}`;
       const guestReceipt: ReceiptRecord = {
@@ -299,10 +330,22 @@ export const useAuthAndData = () => {
         createdAt: existingCreatedAt || new Date(),
       };
       setReceipts((prev) => {
-        const exists = prev.some((r) => r.id === guestReceiptId);
+        const updatedPrev = prev.map((r) => {
+          if (earlierUnpaidReceipts.some((oldRec) => oldRec.id === r.id)) {
+            return {
+              ...r,
+              remainingDue: 0,
+              paidAmount: Number(r.totalBill) || 0,
+              isLatePaid: true,
+              settledInMonth: calcResult.rentMonth,
+            };
+          }
+          return r;
+        });
+        const exists = updatedPrev.some((r) => r.id === guestReceiptId);
         return exists
-          ? prev.map((r) => (r.id === guestReceiptId ? guestReceipt : r))
-          : [guestReceipt, ...prev];
+          ? updatedPrev.map((r) => (r.id === guestReceiptId ? guestReceipt : r))
+          : [guestReceipt, ...updatedPrev];
       });
     }
   };

@@ -37,20 +37,30 @@ const getStatusBadge = (rec: ReceiptRecord) => {
   const due = Number(rec.remainingDue) || 0;
   const paid = Number(rec.paidAmount) || 0;
 
+  if (due <= 0 && rec.isLatePaid) {
+    return {
+      label: 'পরিশোধিত (বিলম্বে)',
+      subtext: rec.settledInMonth ? `${rec.settledInMonth}-এ পরিশোধিত` : undefined,
+      classes: 'bg-amber-50 text-amber-800 border border-amber-200',
+    };
+  }
   if (due <= 0) {
     return {
       label: 'পরিশোধিত',
+      subtext: undefined,
       classes: 'bg-emerald-50 text-[#047857] border border-emerald-200',
     };
   }
   if (paid > 0) {
     return {
       label: 'আংশিক',
+      subtext: undefined,
       classes: 'bg-amber-50 text-amber-800 border border-amber-200',
     };
   }
   return {
     label: 'বকেয়া',
+    subtext: undefined,
     classes: 'bg-rose-50 text-rose-700 border border-rose-200',
   };
 };
@@ -324,7 +334,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
               summary.currentDue > 0 ? 'text-rose-600' : 'text-[#059669]'
             }`}
           >
-            {summary.currentDue > 0 ? formatCurrency(summary.currentDue) : '৳ ০'}
+            {summary.currentDue > 0 ? formatCurrency(summary.currentDue) : formatCurrency(0)}
           </p>
           <p className="text-[11px] sm:text-xs text-[#475569] truncate">
             {summary.currentDue > 0 ? 'বকেয়া পরিশোধযোগ্য' : 'কোনো বকেয়া নেই'}
@@ -404,9 +414,14 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
                           {formatCurrency(due)}
                         </td>
                         <td className="px-6 py-4">
-                          <span className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold ${badge.classes}`}>
-                            {badge.label}
-                          </span>
+                          <div className="space-y-1">
+                            <span className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap ${badge.classes}`}>
+                              {badge.label}
+                            </span>
+                            {badge.subtext && (
+                              <p className="text-[11px] text-[#475569]">{badge.subtext}</p>
+                            )}
+                          </div>
                         </td>
                         <td className="px-6 py-4 text-right">
                           <button
@@ -437,9 +452,14 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
                         <p className="text-sm font-bold text-[#0F172A]">{rec.rentMonth}</p>
                         <p className="text-xs text-[#475569] tabular-nums mt-0.5">{rec.paymentDate}</p>
                       </div>
-                      <span className={`px-2.5 py-0.5 rounded-md text-xs font-semibold ${badge.classes}`}>
-                        {badge.label}
-                      </span>
+                      <div className="text-right">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold ${badge.classes}`}>
+                          {badge.label}
+                        </span>
+                        {badge.subtext && (
+                          <p className="text-[10px] text-[#475569] mt-0.5">{badge.subtext}</p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 bg-slate-50 border border-[#E2E8F0] rounded-xl p-2.5 text-xs">

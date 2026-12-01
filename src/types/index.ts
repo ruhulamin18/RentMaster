@@ -39,6 +39,8 @@ export interface BillData {
 export interface CalculationResult extends BillData {
   totalBill: number;
   remainingDue: number;
+  isLatePaid?: boolean;
+  settledInMonth?: string;
 }
 
 export interface ReceiptRecord extends CalculationResult {

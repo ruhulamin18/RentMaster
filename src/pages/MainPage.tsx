@@ -69,6 +69,7 @@ const MainPage: React.FC = () => {
   const [formData, setFormData] = useState<BillData>(createInitialFormData);
   const [result, setResult] = useState<CalculationResult | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
+  const [autoFilledFromMonth, setAutoFilledFromMonth] = useState<string | null>(null);
 
   const {
     user,
@@ -120,12 +121,14 @@ const MainPage: React.FC = () => {
     setFormData(createInitialFormData());
     setResult(null);
     setEditingReceiptId(null);
+    setAutoFilledFromMonth(null);
   };
 
   const handleInputChange = (id: keyof BillData, value: string | number) => {
     if (id === 'tenantId') {
       if (!value) {
         setFormData((prev) => ({ ...prev, tenantId: '', tenantName: '', flatNo: '' }));
+        setAutoFilledFromMonth(null);
         return;
       }
 
@@ -133,6 +136,7 @@ const MainPage: React.FC = () => {
       const isGuest = !isAdmin;
 
       let autoPreviousDue = 0;
+      let prevDueMonth: string | null = null;
       if (!isGuest && receipts.length > 0) {
         const tenantHistory = receipts
           .filter((r) => Number(r.tenantId) === Number(value) && r.id !== editingReceiptId)
@@ -142,10 +146,13 @@ const MainPage: React.FC = () => {
               getRecordTimestamp(a.createdAt, a.paymentDate)
           );
 
-        if (tenantHistory.length > 0) {
-          autoPreviousDue = tenantHistory[0].remainingDue || 0;
+        if (tenantHistory.length > 0 && (Number(tenantHistory[0].remainingDue) || 0) > 0) {
+          autoPreviousDue = Number(tenantHistory[0].remainingDue) || 0;
+          prevDueMonth = tenantHistory[0].rentMonth || null;
         }
       }
+
+      setAutoFilledFromMonth(prevDueMonth);
 
       setFormData((prev) => ({
         ...prev,
@@ -176,6 +183,9 @@ const MainPage: React.FC = () => {
       }));
       setResult(null);
     } else {
+      if (id === 'previousDue') {
+        setAutoFilledFromMonth(null);
+      }
       setFormData((prev) => ({ ...prev, [id]: value }));
     }
   };
@@ -352,6 +362,7 @@ const MainPage: React.FC = () => {
                 result={result}
                 editingReceiptId={editingReceiptId}
                 isSubmitting={isCalculating}
+                autoFilledFromMonth={autoFilledFromMonth}
                 tenants={tenants}
                 landlord={landlord}
                 onInputChange={handleInputChange}
