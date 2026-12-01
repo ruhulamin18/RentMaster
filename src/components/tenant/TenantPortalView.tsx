@@ -7,12 +7,16 @@ import {
   Eye,
   LogIn,
   LogOut,
+  MapPin,
   Phone,
   Receipt,
   Wallet,
 } from 'lucide-react';
-import { ReceiptRecord, TenantSession } from '../../types';
-import { fetchTenantReceipts } from '../../services/publicService';
+import { LandlordInfo, ReceiptRecord, TenantSession } from '../../types';
+import {
+  fetchTenantReceipts,
+  subscribePublicBuildingProfile,
+} from '../../services/publicService';
 import { formatCurrency } from '../../utils/formatters';
 
 interface TenantPortalViewProps {
@@ -21,6 +25,13 @@ interface TenantPortalViewProps {
   onLogout: () => void;
   onViewReceipt: (receipt: ReceiptRecord) => void;
 }
+
+const getInitials = (name: string): string => {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'T';
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+};
 
 const getStatusBadge = (rec: ReceiptRecord) => {
   const due = Number(rec.remainingDue) || 0;
@@ -57,6 +68,14 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
   const [receipts, setReceipts] = useState<ReceiptRecord[]>([]);
   const [isLoadingReceipts, setIsLoadingReceipts] = useState(false);
+  const [buildingProfile, setBuildingProfile] = useState<Partial<LandlordInfo> | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = subscribePublicBuildingProfile((profile) => {
+      setBuildingProfile(profile);
+    });
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     if (!session) {
@@ -217,79 +236,110 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
   // Tenant Dashboard View
   const latestBadge = summary.latest ? getStatusBadge(summary.latest) : null;
+  const buildingAddress = buildingProfile?.address
+    ? buildingProfile.houseName
+      ? `${buildingProfile.houseName}, ${buildingProfile.address}`
+      : buildingProfile.address
+    : 'Hazi Vila, Ruppur, Shahzadpur, Sirajganj';
 
   return (
     <section className="max-w-5xl mx-auto space-y-6">
-      {/* Top Header */}
-      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
-              স্বাগতম, {session.tenantName}
-            </h1>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/70 text-[#059669] text-xs font-bold tabular-nums">
-              ফ্ল্যাট {session.flatNo}
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-[#475569] flex items-center gap-1.5 tabular-nums">
-            <Phone className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
-            <span>{session.mobile}</span>
-          </p>
-        </div>
+      {/* Top Resident Identity Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 p-5 sm:p-6 text-white shadow-sm">
+        <div
+          className="pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full bg-white/10 blur-2xl"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-14 -left-10 w-40 h-40 rounded-full bg-white/10 blur-2xl"
+          aria-hidden="true"
+        />
 
-        <button
-          type="button"
-          onClick={onLogout}
-          className="min-h-[44px] self-start sm:self-auto px-4 py-2 rounded-xl border border-[#E2E8F0] bg-white hover:bg-rose-50 hover:border-rose-200 text-[#0F172A] hover:text-rose-700 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
-        >
-          <LogOut className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
-          <span>লগআউট</span>
-        </button>
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-4 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-lg sm:text-xl font-bold tracking-wide shrink-0">
+              {getInitials(session.tenantName)}
+            </div>
+
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white break-words">
+                {session.tenantName}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-2 mt-2">
+                <span className="bg-white/15 backdrop-blur-sm border border-white/20 px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 tabular-nums">
+                  <Building2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>ফ্ল্যাট {session.flatNo}</span>
+                </span>
+                <span className="bg-black/15 border border-white/10 px-2.5 py-1 rounded-lg text-xs font-medium text-emerald-50 inline-flex items-center gap-1.5 tabular-nums">
+                  <Phone className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{session.mobile}</span>
+                </span>
+              </div>
+
+              <p className="mt-2.5 text-xs sm:text-sm text-emerald-50/90 inline-flex items-center gap-1.5 break-words">
+                <MapPin className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{buildingAddress}</span>
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="min-h-[44px] w-full sm:w-auto px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-sm shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>লগআউট</span>
+          </button>
+        </div>
       </div>
 
       {/* 3 Compact Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
-            <span>সর্বশেষ মাস</span>
-            <Calendar className="w-4 h-4 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
+        <div className="col-span-2 md:col-span-1 bg-white border border-[#E2E8F0] rounded-2xl p-3.5 sm:p-5 flex items-center justify-between gap-3 md:block md:space-y-2">
+          <div className="min-w-0 md:space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
+              <span>সর্বশেষ বিলের অবস্থা</span>
+              <Calendar className="hidden md:block w-4 h-4 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <p className="text-base sm:text-lg font-bold text-[#0F172A] truncate mt-0.5 md:mt-0">
+              {summary.latest ? summary.latest.rentMonth : '—'}
+            </p>
           </div>
-          <p className="text-lg font-bold text-[#0F172A] truncate">
-            {summary.latest ? summary.latest.rentMonth : '—'}
-          </p>
           {latestBadge && (
-            <span className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold ${latestBadge.classes}`}>
+            <span className={`inline-block shrink-0 px-2.5 py-0.5 rounded-md text-xs font-semibold ${latestBadge.classes}`}>
               {latestBadge.label}
             </span>
           )}
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-2">
+        <div className="col-span-1 bg-white border border-[#E2E8F0] rounded-2xl p-3.5 sm:p-5 space-y-1.5 sm:space-y-2 min-w-0">
           <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
             <span>মোট বকেয়া</span>
-            <Wallet className="w-4 h-4 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
+            <Wallet className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           </div>
           <p
-            className={`text-2xl font-bold tabular-nums ${
+            className={`text-lg sm:text-2xl font-bold tabular-nums truncate ${
               summary.currentDue > 0 ? 'text-rose-600' : 'text-[#059669]'
             }`}
           >
             {summary.currentDue > 0 ? formatCurrency(summary.currentDue) : '৳ ০'}
           </p>
-          <p className="text-xs text-[#475569]">
+          <p className="text-[11px] sm:text-xs text-[#475569] truncate">
             {summary.currentDue > 0 ? 'বকেয়া পরিশোধযোগ্য' : 'কোনো বকেয়া নেই'}
           </p>
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-2">
+        <div className="col-span-1 bg-white border border-[#E2E8F0] rounded-2xl p-3.5 sm:p-5 space-y-1.5 sm:space-y-2 min-w-0">
           <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
             <span>মোট পরিশোধিত</span>
-            <CheckCircle2 className="w-4 h-4 text-[#059669]" strokeWidth={1.75} aria-hidden="true" />
+            <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <p className="text-2xl font-bold text-[#0F172A] tabular-nums">
+          <p className="text-lg sm:text-2xl font-bold text-[#0F172A] tabular-nums truncate">
             {formatCurrency(summary.totalPaid)}
           </p>
-          <p className="text-xs text-[#475569] tabular-nums">
+          <p className="text-[11px] sm:text-xs text-[#475569] tabular-nums truncate">
             মোট {receipts.length} টি রশিদ
           </p>
         </div>
