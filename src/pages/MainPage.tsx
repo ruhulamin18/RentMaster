@@ -15,6 +15,10 @@ import { BillingHistory } from '../components/receipts/BillingHistory';
 import { TenantDirectory } from '../components/tenants/TenantDirectory';
 import { SearchPage } from './SearchPage';
 import { LandlordProfilePage } from './LandlordProfilePage';
+import { NoticesView } from '../components/public/NoticesView';
+import { VacantFlatsView } from '../components/public/VacantFlatsView';
+import { RulesView } from '../components/public/RulesView';
+import { ContactView } from '../components/public/ContactView';
 
 const createInitialFormData = (): BillData => ({
   tenantId: '',
@@ -307,6 +311,16 @@ const MainPage: React.FC = () => {
                 onSubmit={handleCalculateSubmit}
               />
             )}
+
+            {activeTab === 'notices' && <NoticesView />}
+
+            {activeTab === 'vacant' && (
+              <VacantFlatsView onGoToContact={() => setActiveTab('contact')} />
+            )}
+
+            {activeTab === 'rules' && <RulesView />}
+
+            {activeTab === 'contact' && <ContactView />}
           </motion.div>
         </AnimatePresence>
 

@@ -1,0 +1,95 @@
+import React from 'react';
+import { Building2, MessageCircle, Phone, User } from 'lucide-react';
+
+export const ContactView: React.FC = () => {
+  return (
+    <section className="max-w-4xl mx-auto space-y-6">
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 text-[#059669] flex items-center justify-center shrink-0">
+            <Phone className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
+              যোগাযোগ
+            </h1>
+            <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
+              Hazi Vila-র বাড়ির মালিকের সাথে সরাসরি যোগাযোগ করুন
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Left Card: Owner & Building Details */}
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-5">
+          <h2 className="text-base font-bold text-[#0F172A]">ভবন ও মালিকের তথ্য</h2>
+
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-slate-50 border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
+                <User className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-[#475569]">বাড়ির মালিক</p>
+                <p className="text-sm sm:text-base font-bold text-[#0F172A]">Md. Nazrul Islam</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-slate-50 border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
+                <Phone className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-[#475569]">মোবাইল নম্বর</p>
+                <p className="text-sm sm:text-base font-bold text-[#0F172A] tabular-nums">
+                  01712-011254
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-slate-50 border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-[#475569]">ভবন</p>
+                <p className="text-sm sm:text-base font-bold text-[#0F172A]">Hazi Vila</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Card: Direct Action Buttons */}
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 flex flex-col justify-between gap-5">
+          <div className="space-y-1.5">
+            <h2 className="text-base font-bold text-[#0F172A]">তাৎক্ষণিক যোগাযোগ</h2>
+            <p className="text-sm text-[#475569] leading-relaxed">
+              ভাড়া, মেমো, খালি ফ্ল্যাট বা যেকোনো প্রয়োজনে সরাসরি কল অথবা WhatsApp-এ মেসেজ দিন।
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <a
+              href="tel:01712011254"
+              className="min-h-[44px] w-full bg-[#059669] hover:bg-[#047857] text-white font-semibold px-5 py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+            >
+              <Phone className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>সরাসরি কল করুন</span>
+            </a>
+
+            <a
+              href="https://wa.me/8801572965932"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] w-full bg-white hover:bg-slate-50 text-[#0F172A] border border-[#E2E8F0] hover:border-slate-300 font-semibold px-5 py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+            >
+              <MessageCircle className="w-4 h-4 text-[#059669]" strokeWidth={1.75} aria-hidden="true" />
+              <span>WhatsApp-এ মেসেজ দিন</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};

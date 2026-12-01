@@ -58,4 +58,34 @@ export interface ReceiptRecord extends CalculationResult {
   landlordMobileNorm?: string;
 }
 
-export type Tab = 'search' | 'calculator' | 'history' | 'tenants' | 'landlord';
+export interface NoticeItem {
+  id: string;
+  title: string;
+  description: string;
+  category: 'জরুরি' | 'সাধারণ' | string;
+  date?: string;
+  isPinned?: boolean;
+  createdAt?: any;
+}
+
+export interface VacantFlatItem {
+  id: string;
+  flatNo: string;
+  floor?: string;
+  bedrooms?: number;
+  baths?: number;
+  rent: number;
+  details?: string;
+  isAvailable: boolean;
+}
+
+export type Tab =
+  | 'search'
+  | 'calculator'
+  | 'notices'
+  | 'vacant'
+  | 'rules'
+  | 'contact'
+  | 'history'
+  | 'tenants'
+  | 'landlord';
