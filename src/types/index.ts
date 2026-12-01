@@ -1,4 +1,3 @@
-
 export interface LandlordInfo {
   houseName: string;
   houseNo: string;
@@ -23,6 +22,7 @@ export interface Tenant {
 export interface BillData {
   tenantId: number | string;
   tenantName: string;
+  tenantPhone?: string;
   flatNo: string;
   rentMonth: string;
   paymentDate: string;
@@ -57,3 +57,5 @@ export interface ReceiptRecord extends CalculationResult {
   landlordNameNorm?: string;
   landlordMobileNorm?: string;
 }
+
+export type Tab = 'search' | 'calculator' | 'history' | 'tenants' | 'landlord';

@@ -1,6 +1,6 @@
-
 import React from 'react';
-import { CalculationResult, LandlordInfo } from '../types';
+import { CalculationResult, LandlordInfo } from '../../types';
+import { formatCurrency, formatDate } from '../../utils/formatters';
 
 interface ReceiptCardProps {
   data: CalculationResult;
@@ -15,16 +15,6 @@ declare global {
 }
 
 export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo }) => {
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-BD', { style: 'currency', currency: 'BDT' }).format(val).replace('BDT', '৳');
-  };
-
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return '';
-    const [year, month, day] = dateStr.split('-');
-    return `${day}-${month}-${year}`;
-  };
-
   const handleSaveImage = async () => {
     const element = document.getElementById('receipt-section');
     if (!element) return;
@@ -36,7 +26,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
         backgroundColor: '#ffffff',
         logging: false,
       });
-      
+
       const link = document.createElement('a');
       link.download = `Rent_Memo_${data.tenantName.replace(/\s+/g, '_')}_${data.rentMonth}.jpg`;
       link.href = canvas.toDataURL('image/jpeg', 0.9);
@@ -148,7 +138,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
       </div>
 
       <div className="flex justify-center items-center no-print pb-4 sm:pb-10">
-        <button 
+        <button
           onClick={handleSaveImage}
           className="w-full sm:w-auto flex items-center justify-center gap-2 sm:gap-3 bg-indigo-600 hover:bg-indigo-700 text-white px-6 sm:px-10 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider sm:tracking-widest transition-all shadow-xl shadow-indigo-100"
         >
