@@ -4,7 +4,6 @@ import { User as FirebaseUser } from 'firebase/auth';
 import {
   Calculator,
   History,
-  Lock,
   LogOut,
   Menu,
   Search,
@@ -97,6 +96,10 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const displayName = user?.displayName?.split(' ')[0] || 'Admin';
+  const isAuthenticatedAdmin = Boolean(isAdmin && user);
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) => !item.requiresAdmin || isAuthenticatedAdmin
+  );
 
   return (
     <header className="no-print sticky top-0 z-40 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200">
@@ -128,9 +131,8 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Center: Clean Navigation Tabs */}
         <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive = activeTab === item.id;
-            const locked = item.requiresAdmin && !isAdmin;
             const IconComponent = item.icon;
 
             return (
@@ -147,9 +149,6 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <IconComponent className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{item.label}</span>
-                {locked && (
-                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                )}
               </button>
             );
           })}
@@ -231,7 +230,7 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <div className="max-w-7xl mx-auto px-4 py-3 space-y-2">
               <div className="grid grid-cols-1 gap-1.5">
-                {NAV_ITEMS.map((item) => {
+                {visibleNavItems.map((item) => {
                   const isActive = activeTab === item.id;
                   const IconComponent = item.icon;
                   return (
@@ -253,9 +252,6 @@ export const Header: React.FC<HeaderProps> = ({
                       <div className="flex-1 min-w-0">
                         <p className="text-sm leading-snug flex items-center gap-1.5">
                           <span>{item.mobileLabel}</span>
-                          {item.requiresAdmin && !isAdmin && (
-                            <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
-                          )}
                         </p>
                       </div>
                     </button>
