@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Building2, Eye, Phone, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ReceiptRecord, Tenant } from '../types';
 import { formatCurrency } from '../utils/formatters';
 
@@ -31,242 +32,320 @@ export const SearchPage: React.FC<SearchPageProps> = ({
   onSignIn,
   onViewReceipt,
 }) => {
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
+  const isInitialMount = useRef(true);
+  const skipNextDebounce = useRef(false);
+
+  // Debounced search (300ms) when typing in search or filter inputs
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
+
+    if (skipNextDebounce.current) {
+      skipNextDebounce.current = false;
+      return;
+    }
+
+    const trimmedQuery = searchQuery.trim();
+    const trimmedFilter = landlordSearchFilter.trim();
+
+    if (!trimmedQuery && !trimmedFilter && !hasSearched) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      onSearch(undefined, searchQuery, landlordSearchFilter);
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, landlordSearchFilter]);
+
+  const sortedFlats = useMemo(() => {
+    const rawFlats = Array.from(
+      new Set([
+        ...tenants.map((t) => t.flatNo).filter(Boolean),
+        '1A',
+        '1B',
+        '2A',
+        '2B',
+        '2C',
+        '3A',
+        '3B',
+        '3C',
+        '4A',
+      ])
+    );
+
+    return rawFlats
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+      .slice(0, 12);
+  }, [tenants]);
+
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    skipNextDebounce.current = true;
+    onSearch(e);
+  };
+
+  const handleQuickFlatSelect = (flat: string) => {
+    skipNextDebounce.current = true;
+    setSearchQuery(flat);
+    onSearch(undefined, flat, landlordSearchFilter);
+  };
+
   return (
-    <div className="bg-white rounded-2xl sm:rounded-[2.5rem] p-4 sm:p-8 md:p-10 border border-slate-200 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-6 sm:space-y-8">
-      <div>
-        <div className="inline-flex items-center gap-2 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-indigo-600 mb-2">
-          <span>🔍 Tenant Memo Search / ভাড়ার রশিদ অনুসন্ধান</span>
-        </div>
-        <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+    <section className="max-w-3xl mx-auto py-12 md:py-20">
+      {/* Hero Header */}
+      <div className="mb-8">
+        <h1 className="text-2xl sm:text-4xl font-bold text-[#0F172A] tracking-tight leading-tight">
           ফ্ল্যাট নম্বর দিয়ে ভাড়ার মেমো খুঁজুন
-        </h2>
-        <p className="text-slate-500 font-medium text-xs sm:text-sm mt-1">
-          আপনার ফ্ল্যাট নম্বর (যেমন: 2A, 1B, 3C) অথবা আপনার নাম দিয়ে সহজেই সব মাসের পরিশোধিত ভাড়ার ক্যাশ মেমো ও রশিদ দেখুন ও প্রিন্ট করুন।
+        </h1>
+        <p className="text-sm sm:text-base text-[#475569] mt-2 leading-relaxed">
+          ফ্ল্যাট নম্বর, নাম বা মোবাইল নম্বর দিয়ে আপনার মাসিক ভাড়ার ডিজিটাল রশিদ দেখুন ও সংরক্ষণ করুন।
         </p>
       </div>
 
-      {/* Search Form */}
-      <form onSubmit={(e) => onSearch(e)} className="space-y-4">
-        <div className="space-y-1">
-          <label className="text-[11px] font-black uppercase tracking-wider text-slate-700 block ml-1">
-            আপনার ফ্ল্যাট নম্বর, নাম বা ফোন নম্বর লিখুন{' '}
-            <span className="text-indigo-600 font-bold">(যেমন: 2A, 1B, 017...)</span>
-          </label>
-          <div className="relative flex items-center">
+      {/* Search Bar & Optional Filter */}
+      <form onSubmit={handleFormSubmit} className="space-y-3" role="search" aria-label="ভাড়ার মেমো অনুসন্ধান">
+        <label htmlFor="tenant-search-input" className="sr-only">
+          ফ্ল্যাট নম্বর, নাম বা মোবাইল নম্বর লিখুন
+        </label>
+
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1 flex items-center bg-white border border-slate-200 rounded-xl focus-within:border-[#059669] focus-within:ring-2 focus-within:ring-[#059669]/20 transition-all">
+            <Search
+              className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <input
+              id="tenant-search-input"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ফ্ল্যাট নম্বর বা ভাড়াটিয়ার নাম (e.g. 2A, 1B, Jamal, 01712...)"
-              className="w-full bg-slate-50 border-2 border-slate-200 rounded-2xl pl-11 pr-32 py-3.5 text-sm sm:text-base font-bold text-slate-900 placeholder:text-slate-400 outline-none focus:border-indigo-600 focus:bg-white transition-all shadow-inner"
+              placeholder="ফ্ল্যাট নম্বর, নাম বা মোবাইল নম্বর (যেমন: 2A, 017...)"
+              className="w-full h-[52px] bg-transparent pl-10 pr-24 text-sm sm:text-base font-medium text-[#0F172A] placeholder:text-slate-400 outline-none rounded-xl"
             />
-            <svg className="w-5 h-5 text-indigo-500 absolute left-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <button
-              type="submit"
-              disabled={isSearching}
-              className="hidden sm:flex absolute right-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black px-5 py-2.5 rounded-xl text-xs uppercase tracking-widest transition-all shadow-md shadow-indigo-200 items-center gap-2"
-            >
-              {isSearching ? (
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-              ) : (
-                <>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                  <span>মেমো খুঁজুন</span>
-                </>
+
+            <div className="absolute right-1.5 flex items-center gap-1">
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-[#0F172A] rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+                  aria-label="অনুসন্ধান মুছুন"
+                >
+                  <X className="w-4 h-4" strokeWidth={1.75} />
+                </button>
               )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowFilterPanel((prev) => !prev)}
+                aria-expanded={showFilterPanel}
+                aria-controls="landlord-filter-panel"
+                aria-label="বাড়ির মালিক বা মোবাইল ফিল্টার"
+                title="বাড়ির মালিক বা মোবাইল ফিল্টার"
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] ${
+                  showFilterPanel || landlordSearchFilter
+                    ? 'bg-emerald-50 border-[#059669]/30 text-[#059669]'
+                    : 'border-transparent text-[#475569] hover:bg-slate-100 hover:text-[#0F172A]'
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+            </div>
           </div>
+
+          <button
+            type="submit"
+            disabled={isSearching}
+            className="min-h-[52px] px-6 bg-[#059669] hover:bg-[#047857] text-white font-semibold text-sm sm:text-base rounded-xl transition-colors flex items-center justify-center gap-2 shrink-0 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+          >
+            {isSearching ? (
+              <>
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <span>খোঁজা হচ্ছে...</span>
+              </>
+            ) : (
+              <span>মেমো খুঁজুন</span>
+            )}
+          </button>
         </div>
 
-        {/* Optional Landlord filter */}
-        <div className="pt-1">
-          <details className="group">
-            <summary className="text-[11px] font-bold text-slate-500 hover:text-indigo-600 cursor-pointer inline-flex items-center gap-1 select-none">
-              <span>⚙️ বাড়ির মালিক বা মোবাইল ফিল্টার (ঐচ্ছিক)</span>
-              <span className="text-[9px] group-open:rotate-180 transition-transform">▼</span>
-            </summary>
-            <div className="mt-2 pt-1">
+        {/* Expandable Optional Filter Panel */}
+        {showFilterPanel && (
+          <div
+            id="landlord-filter-panel"
+            className="bg-white border border-slate-200 rounded-xl p-4 space-y-2"
+          >
+            <label
+              htmlFor="landlord-filter-input"
+              className="block text-xs font-semibold text-[#475569]"
+            >
+              বাড়ির মালিকের নাম বা মোবাইল নম্বর (ঐচ্ছিক)
+            </label>
+            <div className="flex items-center gap-2">
               <input
+                id="landlord-filter-input"
                 type="text"
                 value={landlordSearchFilter}
                 onChange={(e) => setLandlordSearchFilter(e.target.value)}
-                placeholder="মালিকের মোবাইল বা বাসার নাম (যেমন: 01712345678, Khan Mansion)..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 placeholder:text-slate-400 outline-none focus:border-indigo-600"
+                placeholder="যেমন: 01712345678 বা Khan Mansion"
+                className="w-full min-h-[44px] bg-[#F8FAFC] border border-slate-200 rounded-lg px-3.5 py-2 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 outline-none focus:border-[#059669] focus:bg-white transition-colors"
               />
+              {landlordSearchFilter && (
+                <button
+                  type="button"
+                  onClick={() => setLandlordSearchFilter('')}
+                  className="min-h-[44px] px-3 text-xs font-semibold text-[#475569] hover:text-[#0F172A] border border-slate-200 rounded-lg bg-white hover:bg-slate-50 transition-colors shrink-0"
+                >
+                  রিসেট
+                </button>
+              )}
             </div>
-          </details>
-        </div>
+          </div>
+        )}
+      </form>
 
-        {/* Mobile Search Button */}
-        <button
-          type="submit"
-          disabled={isSearching}
-          className="sm:hidden w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3 rounded-xl text-xs uppercase tracking-widest transition-all shadow-md shadow-indigo-200 flex items-center justify-center gap-2"
-        >
-          {isSearching ? (
-            <>
-              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-              <span>মেমো খোঁজা হচ্ছে...</span>
-            </>
-          ) : (
-            <>
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <span>ভাড়ার মেমো খুঁজুন</span>
-            </>
-          )}
-        </button>
-
-        {/* Security & Instruction Banner */}
-        <div className="flex items-center gap-2.5 bg-indigo-50/80 p-3.5 rounded-2xl border border-indigo-200/60 text-indigo-950">
-          <span className="text-lg shrink-0">💡</span>
-          <p className="text-xs font-semibold leading-relaxed">
-            <strong>টিপস:</strong> আপনার ফ্ল্যাট নম্বর (যেমন <strong>2A</strong>, <strong>3B</strong>, <strong>1B</strong>) লিখে সার্চ করলে আপনার সব মাসের পরিশোধিত ভাড়ার ক্যাশ মেমো একসাথে পেয়ে যাবেন।
-          </p>
-        </div>
-
-        {/* Flat Quick Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            দ্রুত খুঁজুন (Quick Flat):
-          </span>
-          {Array.from(new Set([...tenants.map((t) => t.flatNo).filter(Boolean), '1A', '1B', '2A', '2B', '3A', '3B', '4A']))
-            .slice(0, 10)
-            .map((flat) => (
+      {/* Sorted Quick Flat Selector */}
+      <div className="mt-6">
+        <p className="text-xs font-semibold text-[#475569] mb-2.5">দ্রুত ফ্ল্যাট নির্বাচন করুন</p>
+        <div className="flex flex-wrap gap-2">
+          {sortedFlats.map((flat) => {
+            const isSelected = searchQuery.trim().toLowerCase() === flat.toLowerCase();
+            return (
               <button
                 key={flat}
                 type="button"
-                onClick={() => {
-                  setSearchQuery(flat);
-                  onSearch(undefined, flat, landlordSearchFilter);
-                }}
-                className="px-3 py-1 bg-slate-100 hover:bg-indigo-600 hover:text-white border border-slate-200/80 rounded-lg text-xs font-extrabold text-slate-700 transition-all"
+                onClick={() => handleQuickFlatSelect(flat)}
+                className={`min-h-[44px] px-4 py-2 rounded-lg border text-sm font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-1 ${
+                  isSelected
+                    ? 'bg-[#059669] text-white border-[#059669]'
+                    : 'bg-white text-[#0F172A] border-slate-200 hover:border-slate-400 hover:bg-slate-50'
+                }`}
               >
-                Flat {flat}
+                {flat}
               </button>
-            ))}
+            );
+          })}
         </div>
-      </form>
+      </div>
 
       {/* Results Display */}
-      {isSearching ? (
-        <div className="py-16 text-center space-y-3">
-          <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">
-            Searching verified receipts in Firebase...
-          </p>
-        </div>
-      ) : hasSearched && searchResults.length === 0 ? (
-        <div className="bg-slate-50 rounded-2xl p-6 sm:p-8 text-center border border-slate-200/80 space-y-3">
-          <div className="w-12 h-12 bg-amber-100 text-amber-700 rounded-2xl flex items-center justify-center mx-auto text-xl">
-            🔍
+      <div className="mt-10">
+        {isSearching ? (
+          <div className="bg-white border border-slate-200 rounded-xl py-14 px-6 text-center space-y-3">
+            <div className="w-8 h-8 border-2 border-[#059669] border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-sm font-medium text-[#475569]">রশিদ খোঁজা হচ্ছে...</p>
           </div>
-          <div>
-            <p className="text-base font-black text-slate-800">কোন মেমো পাওয়া যায়নি / No Receipts Found</p>
-            <p className="text-xs text-slate-500 font-medium max-w-md mx-auto mt-1">
-              বাড়ির মালিককে (Admin) প্রথমে Google Sign In করে Calculator থেকে ভাড়া ক্যালকুলেট ও Save করতে হবে। তবেই ভাড়াটিয়া এখানে সার্চ করে রশিদ পেয়ে যাবে।
-            </p>
-          </div>
-          {!isAdmin && (
-            <button
-              type="button"
-              onClick={onSignIn}
-              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black px-5 py-2.5 rounded-xl text-xs uppercase tracking-widest shadow-md shadow-indigo-100 transition-all"
-            >
-              Landlord Sign In (মেমো সেভ করতে লগইন করুন)
-            </button>
-          )}
-        </div>
-      ) : searchResults.length > 0 ? (
-        <div className="space-y-3">
-          <div className="flex justify-between items-center px-1">
-            <p className="text-xs font-black uppercase tracking-wider text-slate-500">
-              Found {searchResults.length} Verified Receipt{searchResults.length > 1 ? 's' : ''}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-3">
-            {searchResults.map((rec) => (
-              <div
-                key={rec.id}
-                className="bg-slate-50 hover:bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-5 transition-all shadow-sm space-y-3"
+        ) : hasSearched && searchResults.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 text-center space-y-4">
+            <div className="w-11 h-11 bg-slate-100 text-[#475569] rounded-xl flex items-center justify-center mx-auto">
+              <Search className="w-5 h-5" strokeWidth={1.75} />
+            </div>
+            <div className="space-y-1">
+              <p className="text-base font-bold text-[#0F172A]">কোন মেমো পাওয়া যায়নি</p>
+              <p className="text-sm text-[#475569] max-w-md mx-auto">
+                সঠিক ফ্ল্যাট নম্বর, নাম বা মোবাইল নম্বর দিয়ে আবার চেষ্টা করুন। বাড়ির মালিক মেমো সেভ করলে এখানে দেখা যাবে।
+              </p>
+            </div>
+            {!isAdmin && (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="min-h-[44px] inline-flex items-center justify-center bg-[#059669] hover:bg-[#047857] text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 sm:w-12 sm:h-12 bg-indigo-600 text-white rounded-xl flex items-center justify-center font-black text-xs sm:text-sm shrink-0 shadow-md shadow-indigo-100">
-                      {rec.flatNo || 'UNIT'}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                        <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-slate-200/80 text-slate-700 px-2 py-0.5 rounded-md truncate max-w-[180px] sm:max-w-none">
-                          🏠 {rec.landlordInfo?.houseName || 'Building'}
-                        </span>
-                        {rec.landlordInfo?.mobile && (
-                          <span className="text-[9px] sm:text-[10px] font-bold text-slate-500">
-                            📱 {rec.landlordInfo.mobile}
-                          </span>
-                        )}
-                      </div>
-                      <h4 className="text-sm sm:text-base font-black text-slate-900 leading-snug truncate">
-                        {rec.tenantName}
-                      </h4>
-                      <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 mt-0.5">
-                        <span>{rec.rentMonth}</span>
-                        <span className="text-slate-300">&bull;</span>
-                        <span className="text-[10px] text-slate-400 font-medium">{rec.paymentDate}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2.5 border-t border-slate-200/60">
-                  <div className="flex items-center justify-between sm:justify-start gap-4 bg-white sm:bg-transparent p-2 sm:p-0 rounded-xl border sm:border-0 border-slate-100">
-                    <div>
-                      <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Total Bill</p>
-                      <p className="text-xs sm:text-sm font-black text-slate-900">{formatCurrency(rec.totalBill)}</p>
-                    </div>
-
-                    <div>
-                      <p className="text-[8px] sm:text-[9px] font-black text-slate-400 uppercase tracking-wider">Status</p>
-                      <span
-                        className={`inline-block px-2 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider ${
-                          rec.remainingDue <= 0
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-rose-100 text-rose-700'
-                        }`}
-                      >
-                        {rec.remainingDue <= 0 ? 'Paid' : `Due: ${formatCurrency(rec.remainingDue)}`}
-                      </span>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => onViewReceipt(rec)}
-                    className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider transition-all shadow-sm flex items-center justify-center gap-1.5 shrink-0"
-                  >
-                    <span>View Memo</span>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            ))}
+                অ্যাডমিন লগইন করুন
+              </button>
+            )}
           </div>
-        </div>
-      ) : (
-        <div className="bg-indigo-50/50 rounded-2xl p-6 border border-indigo-100 text-center space-y-2">
-          <p className="text-xs font-bold text-indigo-900">💡 Quick Guide for Building Residents</p>
-          <p className="text-xs text-indigo-600/80 max-w-md mx-auto">
-            Type your flat number (e.g. 2A, 3B, 5C) or tenant name in the search box above to search and print your rent memo.
-          </p>
-        </div>
-      )}
-    </div>
+        ) : searchResults.length > 0 ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <p className="text-xs font-semibold text-[#475569] tabular-nums">
+                পাওয়া গেছে {searchResults.length} টি মেমো
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {searchResults.map((rec) => (
+                <article
+                  key={rec.id}
+                  className="bg-white border border-slate-200 hover:border-slate-300 rounded-xl p-4 sm:p-5 transition-colors space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <div className="w-11 h-11 bg-slate-100 border border-slate-200 text-[#0F172A] rounded-lg flex items-center justify-center font-bold text-sm tabular-nums shrink-0">
+                        {rec.flatNo || 'UNIT'}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569] mb-1">
+                          <span className="inline-flex items-center gap-1 font-medium truncate max-w-[200px] sm:max-w-none">
+                            <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
+                            {rec.landlordInfo?.houseName || 'Building'}
+                          </span>
+                          {rec.landlordInfo?.mobile && (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
+                              {rec.landlordInfo.mobile}
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="text-base font-bold text-[#0F172A] leading-snug truncate">
+                          {rec.tenantName}
+                        </h2>
+                        <div className="flex items-center gap-2 text-xs font-medium text-[#475569] mt-0.5 tabular-nums">
+                          <span className="text-[#059669] font-semibold">{rec.rentMonth}</span>
+                          <span className="text-slate-300">&bull;</span>
+                          <span>{rec.paymentDate}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-200">
+                    <div className="flex items-center justify-between sm:justify-start gap-6">
+                      <div>
+                        <p className="text-[11px] font-medium text-[#475569]">মোট বিল</p>
+                        <p className="text-sm font-bold text-[#0F172A] tabular-nums">
+                          {formatCurrency(rec.totalBill)}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-[11px] font-medium text-[#475569]">অবস্থা</p>
+                        <span
+                          className={`inline-block mt-0.5 px-2.5 py-0.5 rounded-md text-xs font-semibold tabular-nums ${
+                            rec.remainingDue <= 0
+                              ? 'bg-emerald-50 text-[#047857] border border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          }`}
+                        >
+                          {rec.remainingDue <= 0
+                            ? 'পরিশোধিত'
+                            : `বাকি: ${formatCurrency(rec.remainingDue)}`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => onViewReceipt(rec)}
+                      className="min-h-[44px] w-full sm:w-auto bg-[#059669] hover:bg-[#047857] text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors flex items-center justify-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+                    >
+                      <Eye className="w-4 h-4" strokeWidth={1.75} />
+                      <span>মেমো দেখুন</span>
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 };

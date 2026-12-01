@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { User } from 'firebase/auth';
+import {
+  Building2,
+  Calculator,
+  History,
+  Lock,
+  LogOut,
+  Menu,
+  Search,
+  Users,
+  X,
+} from 'lucide-react';
 import { LandlordInfo, Tab } from '../../types';
 
 interface HeaderProps {
@@ -18,14 +29,14 @@ const MOBILE_MENU_ITEMS: {
   id: Tab;
   label: string;
   desc: string;
-  icon: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   requiresAdmin: boolean;
 }[] = [
-  { id: 'search', label: 'Search Memo (ভাড়া খুঁজুন)', desc: 'Look up rent receipt by Flat No or Name', icon: '🔍', requiresAdmin: false },
-  { id: 'calculator', label: 'Billing Desk (Calculator)', desc: 'Generate & preview month memos', icon: '🧮', requiresAdmin: false },
-  { id: 'history', label: 'Billing History', desc: 'View, print & delete past memos', icon: '📜', requiresAdmin: true },
-  { id: 'tenants', label: 'Tenant Directory', desc: 'Private resident management (Saved in Cloud)', icon: '👥', requiresAdmin: true },
-  { id: 'landlord', label: 'Building Profile', desc: 'Configure property & owner info', icon: '👤', requiresAdmin: true },
+  { id: 'search', label: 'মেমো খুঁজুন (Search)', desc: 'ফ্ল্যাট নম্বর বা নাম দিয়ে রশিদ খুঁজুন', icon: Search, requiresAdmin: false },
+  { id: 'calculator', label: 'বিলিং ডেস্ক (Calculator)', desc: 'মাসিক ভাড়ার মেমো তৈরি ও প্রিভিউ করুন', icon: Calculator, requiresAdmin: false },
+  { id: 'history', label: 'বিলিং হিস্ট্রি (History)', desc: 'পূর্বের মেমো দেখুন, এডিট ও প্রিন্ট করুন', icon: History, requiresAdmin: true },
+  { id: 'tenants', label: 'ভাড়াটিয়া তালিকা (Tenants)', desc: 'ভাড়াটিয়াদের তথ্য সংরক্ষণ ও ব্যবস্থাপনা', icon: Users, requiresAdmin: true },
+  { id: 'landlord', label: 'বিল্ডিং প্রোফাইল (Profile)', desc: 'বাড়ির নাম, মালিক ও ডিফল্ট চার্জ সেট করুন', icon: Building2, requiresAdmin: true },
 ];
 
 export const Header: React.FC<HeaderProps> = ({
@@ -40,163 +51,216 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  return (
-    <header className="no-print sticky top-0 z-50 w-full">
-      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl border-b border-slate-200/60" />
-      <div className="relative max-w-6xl mx-auto px-3 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="bg-indigo-600 w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shadow-md shadow-indigo-200 ring-1 ring-white/20">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 sm:h-6 sm:w-6 text-white" viewBox="0 0 20 20" fill="currentColor">
-              <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z" />
-            </svg>
-          </div>
-          <div>
-            <h1 className="text-base sm:text-xl font-black text-slate-900 tracking-tight leading-none">RentMaster</h1>
-            <p className="text-[8px] sm:text-[10px] font-black text-indigo-500 uppercase tracking-widest mt-0.5 truncate max-w-[110px] sm:max-w-none">{landlord.houseName}</p>
-          </div>
-        </div>
+  const handleTenantPortalClick = () => {
+    setActiveTab('search');
+    setIsMenuOpen(false);
+    setTimeout(() => {
+      const input = document.getElementById('tenant-search-input');
+      input?.focus();
+    }, 50);
+  };
 
-        {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-1 bg-slate-100/70 p-1 rounded-2xl border border-slate-200/50">
-          {(['search', 'calculator', 'history', 'tenants', 'landlord'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`relative px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap shrink-0 flex items-center gap-1 ${
-                activeTab === tab
-                  ? 'text-indigo-600'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              {activeTab === tab && (
-                <motion.div
-                  layoutId="activeTab"
-                  className="absolute inset-0 bg-white shadow-sm border border-slate-200/50 rounded-xl"
-                  transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-1">
-                {tab === 'search' ? '🔍 Search' :
-                 tab === 'calculator' ? 'Calculator' :
-                 tab === 'history' ? `History ${!isAdmin ? '🔒' : ''}` :
-                 tab === 'tenants' ? `Tenants ${!isAdmin ? '🔒' : ''}` :
-                 `Profile ${!isAdmin ? '🔒' : ''}`}
-              </span>
-            </button>
-          ))}
+  return (
+    <header className="no-print sticky top-0 z-50 w-full bg-white border-b border-slate-200">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        {/* Left: Clean Text Wordmark */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('search')}
+          className="flex items-baseline gap-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2 rounded-lg py-1"
+        >
+          <span className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight">
+            RentMaster
+          </span>
+          {landlord.houseName && (
+            <span className="hidden sm:inline-block text-xs font-medium text-[#475569] border-l border-slate-200 pl-2.5 truncate max-w-[160px]">
+              {landlord.houseName}
+            </span>
+          )}
+        </button>
+
+        {/* Center: Desktop Navigation */}
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
+          {(['search', 'calculator', 'history', 'tenants', 'landlord'] as const).map((tab) => {
+            const isActive = activeTab === tab;
+            const locked = !isAdmin && (tab === 'history' || tab === 'tenants' || tab === 'landlord');
+            const label =
+              tab === 'search'
+                ? 'Search'
+                : tab === 'calculator'
+                ? 'Calculator'
+                : tab === 'history'
+                ? 'History'
+                : tab === 'tenants'
+                ? 'Tenants'
+                : 'Profile';
+
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-1 ${
+                  isActive
+                    ? 'bg-slate-100 text-[#0F172A]'
+                    : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                }`}
+              >
+                <span>{label}</span>
+                {locked && <Lock className="w-3 h-3 text-slate-400" strokeWidth={2} aria-hidden="true" />}
+              </button>
+            );
+          })}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {/* Right: Portal Actions / Admin User */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {isAdmin && user ? (
-            <div className="flex items-center gap-2 pr-1">
+            <div className="flex items-center gap-2.5">
               <div className="hidden md:block text-right">
-                <p className="text-[10px] font-black text-slate-900 uppercase tracking-tight leading-none">{user.displayName?.split(' ')[0]}</p>
-                <p className="text-[8px] font-bold text-emerald-600 uppercase tracking-widest mt-0.5">Admin</p>
+                <p className="text-xs font-semibold text-[#0F172A] leading-none">
+                  {user.displayName?.split(' ')[0] || 'Admin'}
+                </p>
+                <p className="text-[11px] font-medium text-[#059669] mt-0.5">Admin</p>
               </div>
-              <button onClick={onRequestLogout} className="p-1.5 sm:p-2 hover:bg-slate-100 rounded-xl transition-all group" title="Sign Out">
+              <button
+                type="button"
+                onClick={onRequestLogout}
+                className="min-h-[44px] min-w-[44px] px-2.5 flex items-center justify-center gap-2 hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+                title="Sign Out"
+                aria-label="Sign Out"
+              >
                 {user.photoURL ? (
-                  <img src={user.photoURL} alt="User" className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-slate-200 group-hover:border-indigo-300" referrerPolicy="no-referrer" />
+                  <img
+                    src={user.photoURL}
+                    alt="Admin avatar"
+                    className="w-7 h-7 rounded-full border border-slate-200"
+                    referrerPolicy="no-referrer"
+                  />
                 ) : (
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-200 border border-slate-200" />
+                  <LogOut className="w-4 h-4 text-[#475569]" strokeWidth={1.75} />
                 )}
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={onSignIn}
-              disabled={isSigningIn}
-              className="hidden sm:block bg-slate-900 text-white px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-xl font-bold text-[9px] sm:text-[10px] uppercase tracking-wider sm:tracking-widest hover:bg-black transition-all"
-            >
-              {isSigningIn ? 'Opening Google...' : 'Landlord Sign In'}
-            </button>
+            <div className="hidden sm:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleTenantPortalClick}
+                className="min-h-[44px] px-4 py-2 rounded-lg border border-slate-200 bg-white text-[#0F172A] hover:bg-slate-50 hover:border-slate-300 text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-1"
+              >
+                ভাড়াটিয়া লগইন
+              </button>
+              <button
+                type="button"
+                onClick={onSignIn}
+                disabled={isSigningIn}
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-1"
+              >
+                {isSigningIn ? 'অপেক্ষা করুন...' : 'অ্যাডমিন লগইন'}
+              </button>
+            </div>
           )}
 
-          {/* 3-Bar Hamburger Menu Button (Mobile Only) */}
+          {/* Mobile Hamburger Menu Button */}
           <button
+            type="button"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="flex md:hidden items-center justify-center p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200/80 transition-all text-slate-700 focus:outline-none"
-            aria-label="Toggle Menu"
+            className="flex lg:hidden items-center justify-center min-h-[44px] min-w-[44px] rounded-lg bg-white hover:bg-slate-50 border border-slate-200 transition-colors text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+            aria-label={isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={isMenuOpen}
           >
-            <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              {isMenuOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 6h16M4 12h16M4 18h16" />
-              )}
-            </svg>
+            {isMenuOpen ? (
+              <X className="w-5 h-5" strokeWidth={1.75} />
+            ) : (
+              <Menu className="w-5 h-5" strokeWidth={1.75} />
+            )}
           </button>
         </div>
       </div>
 
-      {/* 3-Bar Hamburger Dropdown Drawer (Mobile Only) */}
+      {/* Mobile Dropdown Drawer */}
       <AnimatePresence>
         {isMenuOpen && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.25 }}
-            className="md:hidden relative z-40 bg-white/95 backdrop-blur-2xl border-b border-slate-200 shadow-xl overflow-hidden"
+            transition={{ duration: 0.2 }}
+            className="lg:hidden bg-white border-b border-slate-200 overflow-hidden"
           >
             <div className="max-w-6xl mx-auto px-4 py-4 space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {MOBILE_MENU_ITEMS.map((item) => {
                   const isActive = activeTab === item.id;
+                  const IconComponent = item.icon;
                   return (
                     <button
                       key={item.id}
+                      type="button"
                       onClick={() => {
                         setActiveTab(item.id);
                         setIsMenuOpen(false);
                       }}
-                      className={`flex items-center gap-3 p-3.5 rounded-2xl text-left transition-all ${
+                      className={`min-h-[44px] flex items-center gap-3 p-3 rounded-xl text-left border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] ${
                         isActive
-                          ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200'
-                          : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-100'
+                          ? 'bg-[#059669] text-white border-[#059669]'
+                          : 'bg-white hover:bg-slate-50 text-[#0F172A] border-slate-200'
                       }`}
                     >
-                      <span className="text-xl shrink-0 p-2 rounded-xl bg-white/20">{item.icon}</span>
+                      <div
+                        className={`p-2 rounded-lg shrink-0 ${
+                          isActive ? 'bg-white/15 text-white' : 'bg-slate-100 text-[#475569]'
+                        }`}
+                      >
+                        <IconComponent className="w-4 h-4" strokeWidth={1.75} />
+                      </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-extrabold text-xs sm:text-sm tracking-tight leading-snug flex items-center gap-1.5">
+                        <p className="font-semibold text-xs sm:text-sm leading-snug flex items-center gap-1.5">
                           <span>{item.label}</span>
                           {item.requiresAdmin && !isAdmin && (
-                            <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-black">
-                              Admin
-                            </span>
+                            <Lock
+                              className={`w-3 h-3 shrink-0 ${isActive ? 'text-white/80' : 'text-slate-400'}`}
+                              strokeWidth={2}
+                            />
                           )}
                         </p>
-                        <p className={`text-[10px] font-medium leading-tight truncate ${isActive ? 'text-indigo-100' : 'text-slate-400'}`}>
+                        <p
+                          className={`text-xs leading-tight truncate mt-0.5 ${
+                            isActive ? 'text-emerald-50' : 'text-[#475569]'
+                          }`}
+                        >
                           {item.desc}
                         </p>
                       </div>
-                      {isActive && (
-                        <span className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-white text-indigo-600 shrink-0">
-                          Active
-                        </span>
-                      )}
                     </button>
                   );
                 })}
               </div>
 
               {isAdmin && user ? (
-                <div className="pt-2 border-t border-slate-100">
+                <div className="pt-2 border-t border-slate-200">
                   <button
+                    type="button"
                     onClick={() => {
                       setIsMenuOpen(false);
                       onRequestLogout();
                     }}
-                    className="w-full bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 py-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                    className="w-full min-h-[44px] bg-white text-rose-700 hover:bg-rose-50 border border-rose-200 py-2.5 px-4 rounded-xl font-semibold text-xs transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
+                    <LogOut className="w-4 h-4" strokeWidth={1.75} />
                     <span>Sign Out ({user.displayName || user.email})</span>
                   </button>
                 </div>
               ) : (
-                <div className="pt-2 sm:hidden border-t border-slate-100">
+                <div className="pt-2 sm:hidden border-t border-slate-200 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleTenantPortalClick}
+                    className="min-h-[44px] bg-white border border-slate-200 text-[#0F172A] hover:bg-slate-50 py-2.5 px-3 rounded-xl font-semibold text-xs transition-colors"
+                  >
+                    ভাড়াটিয়া লগইন
+                  </button>
                   <button
                     type="button"
                     onClick={(e) => {
@@ -204,9 +268,9 @@ export const Header: React.FC<HeaderProps> = ({
                       setIsMenuOpen(false);
                     }}
                     disabled={isSigningIn}
-                    className="w-full bg-slate-900 text-white py-3 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-black transition-all flex items-center justify-center gap-2"
+                    className="min-h-[44px] bg-[#059669] hover:bg-[#047857] text-white py-2.5 px-3 rounded-xl font-semibold text-xs transition-colors disabled:opacity-60"
                   >
-                    <span>{isSigningIn ? 'Opening Google...' : 'Sign In with Google'}</span>
+                    {isSigningIn ? 'অপেক্ষা করুন...' : 'অ্যাডমিন লগইন'}
                   </button>
                 </div>
               )}

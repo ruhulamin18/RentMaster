@@ -9,8 +9,8 @@ export const Footer: React.FC = () => {
         </p>
         <div className="flex items-center gap-3">
           <div className="h-px w-8 bg-slate-200"></div>
-          <p className="text-slate-800 text-sm font-black tracking-tighter">
-            Developed by <span className="text-indigo-600">Md. Ruhul Amin</span>
+          <p className="text-[#0F172A] text-sm font-bold tracking-tight">
+            Developed by <span className="text-[#059669]">Md. Ruhul Amin</span>
           </p>
           <div className="h-px w-8 bg-slate-200"></div>
         </div>
