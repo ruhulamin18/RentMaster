@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BillData, CalculationResult, ReceiptRecord, Tab, Tenant, TenantSession } from '../types';
 import { MONTHS } from '../utils/constants';
@@ -91,6 +91,30 @@ const MainPage: React.FC = () => {
   } = useAuthAndData();
 
   const search = useReceiptSearch();
+
+  // Auth state guard: redirect to public Home ('search') if user is null on an admin-only tab
+  useEffect(() => {
+    if (!user && (activeTab === 'landlord' || activeTab === 'tenants' || activeTab === 'history')) {
+      setActiveTab('search');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [user, activeTab]);
+
+  const handleAdminLogout = async () => {
+    setShowLogoutConfirm(false);
+    setTenantToDelete(null);
+    setReceiptToDelete(null);
+    setViewingReceipt(null);
+    setEditingReceiptId(null);
+    setResult(null);
+    setFormData(createInitialFormData());
+    try {
+      await logout();
+    } finally {
+      setActiveTab('search');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   const handleReset = () => {
     setFormData(createInitialFormData());
@@ -427,10 +451,7 @@ const MainPage: React.FC = () => {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
           }
-          onConfirm={() => {
-            setShowLogoutConfirm(false);
-            logout();
-          }}
+          onConfirm={handleAdminLogout}
           onCancel={() => setShowLogoutConfirm(false)}
         />
       </main>
