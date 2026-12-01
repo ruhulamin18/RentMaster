@@ -45,29 +45,29 @@ const NAV_ITEMS: {
   },
   {
     id: 'calculator',
-    label: 'ক্যালকুলেটর',
-    mobileLabel: 'ক্যালকুলেটর (বিলিং ডেস্ক)',
+    label: 'বিল তৈরি',
+    mobileLabel: 'বিল তৈরি',
     icon: Calculator,
     requiresAdmin: false,
   },
   {
     id: 'notices',
     label: 'নোটিশ',
-    mobileLabel: 'নোটিশ বোর্ড',
+    mobileLabel: 'নোটিশ',
     icon: Bell,
     requiresAdmin: false,
   },
   {
     id: 'vacant',
     label: 'খালি ফ্ল্যাট',
-    mobileLabel: 'খালি ফ্ল্যাট (টু-লেট)',
+    mobileLabel: 'খালি ফ্ল্যাট',
     icon: Building2,
     requiresAdmin: false,
   },
   {
     id: 'rules',
     label: 'নিয়মাবলি',
-    mobileLabel: 'ভবনের নিয়মাবলি',
+    mobileLabel: 'নিয়মাবলি',
     icon: ScrollText,
     requiresAdmin: false,
   },
@@ -80,22 +80,22 @@ const NAV_ITEMS: {
   },
   {
     id: 'history',
-    label: 'History',
-    mobileLabel: 'বিলিং হিস্ট্রি (History)',
+    label: 'রশিদসমূহ',
+    mobileLabel: 'রশিদসমূহ',
     icon: History,
     requiresAdmin: true,
   },
   {
     id: 'tenants',
-    label: 'Tenants',
-    mobileLabel: 'ভাড়াটিয়া তালিকা (Tenants)',
+    label: 'ভাড়াটিয়া',
+    mobileLabel: 'ভাড়াটিয়া',
     icon: Users,
     requiresAdmin: true,
   },
   {
     id: 'landlord',
-    label: 'Profile',
-    mobileLabel: 'বিল্ডিং প্রোফাইল (Profile)',
+    label: 'সেটিংস',
+    mobileLabel: 'সেটিংস',
     icon: User,
     requiresAdmin: true,
   },
@@ -278,7 +278,7 @@ export const Header: React.FC<HeaderProps> = ({
                     >
                       <IconComponent className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm leading-snug">{item.mobileLabel}</p>
+                        <p className="text-sm leading-snug whitespace-nowrap">{item.mobileLabel}</p>
                       </div>
                     </button>
                   );
