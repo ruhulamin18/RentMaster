@@ -1,7 +1,46 @@
-import React from 'react';
-import { Building2, MessageCircle, Phone, User } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Building2, MapPin, MessageCircle, Phone, User } from 'lucide-react';
+import { LandlordInfo } from '../../types';
+import { subscribePublicBuildingProfile } from '../../services/publicService';
+import { cleanPhoneNumber, formatWhatsAppUrl } from '../../utils/formatters';
 
-export const ContactView: React.FC = () => {
+interface ContactViewProps {
+  landlord?: LandlordInfo;
+}
+
+const DEFAULT_PUBLIC_PROFILE: LandlordInfo = {
+  houseName: 'Hazi Vila',
+  houseNo: '',
+  name: 'Hazi Md. Nazrul Islam',
+  mobile: '01712011254',
+  address: 'Ruppur, Shahzadpur, Sirajganj',
+};
+
+export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
+  const [liveProfile, setLiveProfile] = useState<Partial<LandlordInfo> | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = subscribePublicBuildingProfile((data) => {
+      setLiveProfile(data);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const ownerName =
+    liveProfile?.name || landlord?.name || DEFAULT_PUBLIC_PROFILE.name;
+  const mobile =
+    liveProfile?.mobile || landlord?.mobile || DEFAULT_PUBLIC_PROFILE.mobile;
+  const houseName =
+    liveProfile?.houseName || landlord?.houseName || DEFAULT_PUBLIC_PROFILE.houseName;
+  const houseNo =
+    liveProfile?.houseNo || landlord?.houseNo || DEFAULT_PUBLIC_PROFILE.houseNo;
+  const address =
+    liveProfile?.address || landlord?.address || DEFAULT_PUBLIC_PROFILE.address;
+
+  const cleanMobile = cleanPhoneNumber(mobile) || DEFAULT_PUBLIC_PROFILE.mobile;
+  const whatsappUrl = formatWhatsAppUrl(mobile);
+  const buildingDisplay = houseNo ? `${houseName} (${houseNo})` : houseName;
+
   return (
     <section className="max-w-4xl mx-auto space-y-6">
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 sm:p-8">
@@ -14,7 +53,7 @@ export const ContactView: React.FC = () => {
               যোগাযোগ
             </h1>
             <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
-              Hazi Vila-র বাড়ির মালিকের সাথে সরাসরি যোগাযোগ করুন
+              {houseName}-র বাড়ির মালিকের সাথে সরাসরি যোগাযোগ করুন
             </p>
           </div>
         </div>
@@ -32,7 +71,7 @@ export const ContactView: React.FC = () => {
               </div>
               <div>
                 <p className="text-xs font-medium text-[#475569]">বাড়ির মালিক</p>
-                <p className="text-sm sm:text-base font-bold text-[#0F172A]">Md. Nazrul Islam</p>
+                <p className="text-sm sm:text-base font-bold text-[#0F172A]">{ownerName}</p>
               </div>
             </div>
 
@@ -43,7 +82,7 @@ export const ContactView: React.FC = () => {
               <div>
                 <p className="text-xs font-medium text-[#475569]">মোবাইল নম্বর</p>
                 <p className="text-sm sm:text-base font-bold text-[#0F172A] tabular-nums">
-                  01712-011254
+                  {mobile}
                 </p>
               </div>
             </div>
@@ -54,9 +93,21 @@ export const ContactView: React.FC = () => {
               </div>
               <div>
                 <p className="text-xs font-medium text-[#475569]">ভবন</p>
-                <p className="text-sm sm:text-base font-bold text-[#0F172A]">Hazi Vila</p>
+                <p className="text-sm sm:text-base font-bold text-[#0F172A]">{buildingDisplay}</p>
               </div>
             </div>
+
+            {address && (
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-slate-50 border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
+                  <MapPin className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-[#475569]">ঠিকানা</p>
+                  <p className="text-sm font-semibold text-[#0F172A]">{address}</p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -71,7 +122,7 @@ export const ContactView: React.FC = () => {
 
           <div className="space-y-3">
             <a
-              href="tel:01712011254"
+              href={`tel:${cleanMobile}`}
               className="min-h-[44px] w-full bg-[#059669] hover:bg-[#047857] text-white font-semibold px-5 py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
             >
               <Phone className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
@@ -79,7 +130,7 @@ export const ContactView: React.FC = () => {
             </a>
 
             <a
-              href="https://wa.me/8801572965932"
+              href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="min-h-[44px] w-full bg-white hover:bg-slate-50 text-[#0F172A] border border-[#E2E8F0] hover:border-slate-300 font-semibold px-5 py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"

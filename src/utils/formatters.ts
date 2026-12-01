@@ -16,3 +16,14 @@ export const getRecordTimestamp = (createdAt: any, fallbackDate?: string): numbe
     (createdAt instanceof Date ? createdAt : new Date(fallbackDate || 0));
   return dateObj.getTime();
 };
+
+export const cleanPhoneNumber = (mobile: string): string => {
+  return (mobile || '').replace(/[^\d+]/g, '');
+};
+
+export const formatWhatsAppUrl = (mobile: string): string => {
+  const digits = (mobile || '').replace(/\D/g, '');
+  if (!digits) return 'https://wa.me/8801712011254';
+  if (digits.startsWith('88')) return `https://wa.me/${digits}`;
+  return `https://wa.me/88${digits}`;
+};

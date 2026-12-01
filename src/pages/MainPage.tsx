@@ -315,12 +315,12 @@ const MainPage: React.FC = () => {
             {activeTab === 'notices' && <NoticesView />}
 
             {activeTab === 'vacant' && (
-              <VacantFlatsView onGoToContact={() => setActiveTab('contact')} />
+              <VacantFlatsView landlord={landlord} onGoToContact={() => setActiveTab('contact')} />
             )}
 
             {activeTab === 'rules' && <RulesView />}
 
-            {activeTab === 'contact' && <ContactView />}
+            {activeTab === 'contact' && <ContactView landlord={landlord} />}
           </motion.div>
         </AnimatePresence>
 

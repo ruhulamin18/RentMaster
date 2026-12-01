@@ -66,17 +66,32 @@ export interface NoticeItem {
   date?: string;
   isPinned?: boolean;
   createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface VacantFlatItem {
   id: string;
-  flatNo: string;
+  flatNumber?: string;
+  flatNo?: string;
   floor?: string;
+  rooms?: string;
   bedrooms?: number;
   baths?: number;
-  rent: number;
+  rentAmount?: number;
+  rent?: number;
   details?: string;
   isAvailable: boolean;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface BuildingRuleItem {
+  id: string;
+  title: string;
+  description: string;
+  order: number;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export type Tab =

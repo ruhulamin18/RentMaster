@@ -14,6 +14,7 @@ import {
   subscribeTenants,
   updateReceipt,
 } from '../services/firebase';
+import { savePublicBuildingProfile } from '../services/publicService';
 import { CalculationResult, LandlordInfo, ReceiptRecord, Tenant } from '../types';
 import {
   getStoredTenants,
@@ -220,7 +221,10 @@ export const useAuthAndData = () => {
     if (isAdmin && user) {
       setIsSavingLandlord(true);
       try {
-        await saveLandlordInfo(user.uid, updated);
+        await Promise.all([
+          saveLandlordInfo(user.uid, updated),
+          savePublicBuildingProfile(updated),
+        ]);
         alert('বিল্ডিং প্রোফাইল সফলভাবে ফায়ারবেসে সেভ এবং আপডেট হয়েছে!');
       } catch (err) {
         console.error('Failed to save landlord info:', err);
