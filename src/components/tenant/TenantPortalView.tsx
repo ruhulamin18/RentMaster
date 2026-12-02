@@ -28,6 +28,7 @@ import {
   fetchTenantReceipts,
   fetchTenantReceiptsByTenantId,
   subscribePublicBuildingProfile,
+  subscribeTenantReceiptsLive,
   submitTenantUpdateRequest,
 } from '../../services/publicService';
 import {
@@ -295,12 +296,35 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       }
     };
     load();
+    let unsubLive: (() => void) | null = null;
+    if (session.ownerId) {
+      unsubLive = subscribeTenantReceiptsLive(
+        session.ownerId,
+        session.flatNo,
+        session.tenantId,
+        (liveData) => {
+          if (!active || liveData.length === 0) return;
+          setReceipts(liveData);
+          const latest = liveData[0];
+          const nextName = latest.tenantName || session.tenantName;
+          const nextMobile = latest.tenantPhone || latest.phone || session.mobile;
+          if (nextName !== session.tenantName || nextMobile !== session.mobile) {
+            onUpdateSession({
+              ...session,
+              tenantName: nextName,
+              mobile: nextMobile,
+            });
+          }
+        }
+      );
+    }
     const handleFocus = () => {
       load();
     };
     window.addEventListener('focus', handleFocus);
     return () => {
       active = false;
+      if (unsubLive) unsubLive();
       window.removeEventListener('focus', handleFocus);
     };
   }, [session?.flatNo, session?.mobile, session?.ownerId, session?.tenantId]);

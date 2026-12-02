@@ -315,6 +315,48 @@ export const fetchTenantReceiptsByTenantId = async (
   }
 };
 
+export const subscribeTenantReceiptsLive = (
+  ownerId: string,
+  flatNo: string,
+  tenantId: number | string | undefined,
+  callback: (receipts: ReceiptRecord[]) => void
+) => {
+  if (!ownerId || !flatNo) return () => {};
+  const flatNorm = normalizeStr(flatNo.trim());
+  const receiptsRef = collection(db, `users/${ownerId}/receipts`);
+  return onSnapshot(
+    receiptsRef,
+    (snap) => {
+      const matched = snap.docs
+        .map((d) => {
+          const data = d.data() as Omit<ReceiptRecord, 'id'>;
+          return {
+            id: d.id,
+            ...data,
+            ownerId: data.ownerId || ownerId,
+          } as ReceiptRecord;
+        })
+        .filter((r) => {
+          const recFlat = r.flatNoNorm || normalizeStr(r.flatNo);
+          if (recFlat !== flatNorm) return false;
+          if (tenantId !== undefined && tenantId !== null && String(tenantId).trim() !== '') {
+            return String(r.tenantId) === String(tenantId);
+          }
+          return true;
+        })
+        .sort(
+          (a, b) =>
+            getRecordTimestamp(b.createdAt, b.paymentDate) -
+            getRecordTimestamp(a.createdAt, a.paymentDate)
+        );
+      callback(matched);
+    },
+    (error) => {
+      console.warn('subscribeTenantReceiptsLive error:', error);
+    }
+  );
+};
+
 export const submitTenantUpdateRequest = async (params: {
   ownerId: string;
   tenantId?: number | string;
@@ -447,7 +489,7 @@ export const approveTenantUpdateRequest = async (
     );
   }
 
-  // 2. Update matching receipts in users/{ownerId}/receipts
+  // 2. Update ALL matching receipts in users/{ownerId}/receipts
   const nameNorm = normalizeStr(trimmedName);
   const phoneNorm = stripBDCountryCode(normalizePhone(trimmedMobile));
   const receiptUpdateData = {
@@ -458,30 +500,37 @@ export const approveTenantUpdateRequest = async (
     updatedAt: serverTimestamp(),
   };
 
-  const receiptIds = request.receiptIds || [];
-  if (receiptIds.length > 0) {
-    await Promise.all(
-      receiptIds.map((receiptId) =>
-        updateDoc(doc(db, `users/${ownerId}/receipts/${receiptId}`), receiptUpdateData)
-      )
-    );
-  } else if (request.flatNo) {
-    const flatNorm = normalizeStr(request.flatNo);
-    const receiptsCol = collection(db, `users/${ownerId}/receipts`);
+  const targetIds = new Set<string>(request.receiptIds || []);
+  const receiptsCol = collection(db, `users/${ownerId}/receipts`);
+  const flatNorm = request.flatNo ? normalizeStr(request.flatNo) : '';
+
+  if (flatNorm) {
     let receiptsSnap = await getDocs(
       query(receiptsCol, where('flatNoNorm', '==', flatNorm))
     );
     if (receiptsSnap.empty) {
       receiptsSnap = await getDocs(receiptsCol);
     }
-    const matchingDocs = receiptsSnap.docs.filter(
-      (d) => (d.data().flatNoNorm || normalizeStr(d.data().flatNo)) === flatNorm
+    receiptsSnap.docs.forEach((d) => {
+      const data = d.data();
+      const recFlat = data.flatNoNorm || normalizeStr(data.flatNo);
+      const matchesFlat = recFlat === flatNorm;
+      const matchesTenantId =
+        request.tenantId !== undefined &&
+        request.tenantId !== null &&
+        String(data.tenantId) === String(request.tenantId);
+      if (matchesFlat || matchesTenantId) {
+        targetIds.add(d.id);
+      }
+    });
+  }
+
+  if (targetIds.size > 0) {
+    await Promise.all(
+      Array.from(targetIds).map((receiptId) =>
+        updateDoc(doc(db, `users/${ownerId}/receipts/${receiptId}`), receiptUpdateData)
+      )
     );
-    if (matchingDocs.length > 0) {
-      await Promise.all(
-        matchingDocs.map((d) => updateDoc(d.ref, receiptUpdateData))
-      );
-    }
   }
 
   // 3. Mark request as approved
