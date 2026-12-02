@@ -27,3 +27,9 @@ export const formatWhatsAppUrl = (mobile: string): string => {
   if (digits.startsWith('88')) return `https://wa.me/${digits}`;
   return `https://wa.me/88${digits}`;
 };
+
+const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+export const toBengaliDigits = (val: number | string): string => {
+  return String(val).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
+};

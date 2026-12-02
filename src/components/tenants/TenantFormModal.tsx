@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { X } from 'lucide-react';
 import { Tenant } from '../../types';
 
 interface TenantFormModalProps {
@@ -21,14 +22,14 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const name = ((fd.get('name') as string) || '').trim();
-    const flatNo = ((fd.get('flatNo') as string) || '').trim();
+    const flatNo = ((fd.get('flatNo') as string) || '').trim().toUpperCase();
     const phone = ((fd.get('phone') as string) || '').trim();
     const address = ((fd.get('address') as string) || '').trim();
     const fixedRent = parseFloat(fd.get('fixedRent') as string) || 0;
     const fixedWifi = parseFloat(fd.get('fixedWifi') as string) || 0;
 
     if (!name || !flatNo) {
-      alert('Flat Number and Name are required!');
+      alert('ফ্ল্যাট নম্বর এবং ভাড়াটিয়ার নাম দেওয়া বাধ্যতামূলক!');
       return;
     }
 
@@ -49,7 +50,7 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/60 backdrop-blur-md p-3 sm:p-6 flex items-center justify-center min-h-screen"
+      className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/50 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center min-h-screen"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -57,82 +58,136 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       }}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
+        initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="bg-white w-full max-w-lg my-auto rounded-2xl sm:rounded-[2.5rem] shadow-2xl border border-slate-200 flex flex-col max-h-[85vh] sm:max-h-[90vh] overflow-hidden"
+        className="bg-white w-full max-w-lg my-auto rounded-2xl shadow-xl border border-[#E2E8F0] flex flex-col max-h-[90vh] overflow-hidden"
       >
-        <div className="p-4 sm:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/80 shrink-0 sticky top-0 z-10">
+        <div className="p-4 sm:p-6 border-b border-[#E2E8F0] flex justify-between items-center bg-[#F8FAFC] shrink-0">
           <div>
-            <h3 className="text-sm sm:text-lg font-black text-slate-900 tracking-tight uppercase tracking-wider">
-              {editingTenant ? 'ট্যানেন্ট তথ্য এডিট (Modify Profile)' : 'নতুন ট্যানেন্ট যোগ করুন (New Resident)'}
-            </h3>
-            <p className="text-[10px] font-bold text-slate-400 mt-0.5">
-              Flat: {editingTenant?.flatNo || 'New'}
+            <h2 className="text-base sm:text-lg font-bold text-[#0F172A]">
+              {editingTenant ? 'ভাড়াটিয়ার তথ্য সম্পাদনা' : 'নতুন ভাড়াটিয়া যোগ করুন'}
+            </h2>
+            <p className="text-xs font-medium text-[#475569] mt-0.5 tabular-nums">
+              ফ্ল্যাট: {editingTenant?.flatNo || 'নতুন'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200/80 rounded-xl transition-all p-2 flex items-center gap-1 font-extrabold text-xs"
-            title="বন্ধ করুন (Close)"
+            className="min-h-[40px] min-w-[40px] text-[#475569] hover:text-rose-600 hover:bg-rose-50 border border-[#E2E8F0] rounded-xl transition-colors flex items-center justify-center"
+            aria-label="বন্ধ করুন"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-            <span className="hidden sm:inline">বন্ধ (Close)</span>
+            <X className="w-5 h-5" strokeWidth={2} />
           </button>
         </div>
 
         <form
           key={editingTenant ? `edit-${editingTenant.id}` : 'new-tenant'}
           onSubmit={handleSubmit}
-          className="p-4 sm:p-8 space-y-3 sm:space-y-5 overflow-y-auto"
+          className="p-5 sm:p-6 space-y-4 overflow-y-auto"
         >
-          <div className="grid grid-cols-2 gap-3 sm:gap-5">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5">
-              <label className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Flat / Unit *</label>
-              <input name="flatNo" defaultValue={editingTenant?.flatNo || ''} placeholder="e.g. 5C" required className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-600 outline-none font-bold text-slate-800 transition-all text-sm" />
+              <label htmlFor="tenant-flat" className="text-xs font-semibold text-[#475569] block">
+                ফ্ল্যাট নং *
+              </label>
+              <input
+                id="tenant-flat"
+                name="flatNo"
+                defaultValue={editingTenant?.flatNo || ''}
+                placeholder="যেমন: 2A"
+                required
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] transition-colors"
+              />
             </div>
+
             <div className="space-y-1.5">
-              <label className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Mobile No.</label>
-              <input name="phone" defaultValue={editingTenant?.phone || ''} placeholder="01XXX-XXXXXX" className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-600 outline-none font-bold text-slate-800 transition-all text-sm" />
+              <label htmlFor="tenant-phone" className="text-xs font-semibold text-[#475569] block">
+                মোবাইল নম্বর
+              </label>
+              <input
+                id="tenant-phone"
+                name="phone"
+                type="tel"
+                defaultValue={editingTenant?.phone || ''}
+                placeholder="01XXXXXXXXX"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] tabular-nums transition-colors"
+              />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-5">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5">
-              <label className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Fixed Rent (৳)</label>
-              <input name="fixedRent" type="number" defaultValue={editingTenant?.fixedRent || ''} placeholder="5500" className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-600 outline-none font-bold text-slate-800 transition-all text-sm" />
+              <label htmlFor="tenant-rent" className="text-xs font-semibold text-[#475569] block">
+                নির্ধারিত ভাড়া (৳)
+              </label>
+              <input
+                id="tenant-rent"
+                name="fixedRent"
+                type="number"
+                min={0}
+                defaultValue={editingTenant?.fixedRent || ''}
+                placeholder="5500"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] tabular-nums transition-colors"
+              />
             </div>
+
             <div className="space-y-1.5">
-              <label className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Fixed WiFi (৳)</label>
-              <input name="fixedWifi" type="number" defaultValue={editingTenant?.fixedWifi || ''} placeholder="160" className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-600 outline-none font-bold text-slate-800 transition-all text-sm" />
+              <label htmlFor="tenant-wifi" className="text-xs font-semibold text-[#475569] block">
+                নির্ধারিত ওয়াইফাই (৳)
+              </label>
+              <input
+                id="tenant-wifi"
+                name="fixedWifi"
+                type="number"
+                min={0}
+                defaultValue={editingTenant?.fixedWifi || ''}
+                placeholder="160"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] tabular-nums transition-colors"
+              />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Tenant Full Name *</label>
-            <input name="name" defaultValue={editingTenant?.name || ''} placeholder="Legal Name" required className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-600 outline-none font-bold text-slate-800 transition-all text-sm" />
+            <label htmlFor="tenant-name" className="text-xs font-semibold text-[#475569] block">
+              ভাড়াটিয়ার পূর্ণ নাম *
+            </label>
+            <input
+              id="tenant-name"
+              name="name"
+              defaultValue={editingTenant?.name || ''}
+              placeholder="ভাড়াটিয়ার নাম লিখুন"
+              required
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] transition-colors"
+            />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ml-1">Permanent Address</label>
-            <input name="address" defaultValue={editingTenant?.address || ''} placeholder="Address Details (Optional)" className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-600 outline-none font-bold text-slate-800 transition-all text-sm" />
+            <label htmlFor="tenant-address" className="text-xs font-semibold text-[#475569] block">
+              স্থায়ী ঠিকানা
+            </label>
+            <input
+              id="tenant-address"
+              name="address"
+              defaultValue={editingTenant?.address || ''}
+              placeholder="ঠিকানা (ঐচ্ছিক)"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] transition-colors"
+            />
           </div>
 
-          <div className="flex gap-2 pt-2">
+          <div className="flex gap-2.5 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3.5 rounded-xl transition-all text-xs"
+              className="min-h-[44px] flex-1 bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] font-semibold py-2.5 rounded-xl transition-colors text-xs sm:text-sm"
             >
-              বাতিল (Cancel)
+              বাতিল
             </button>
             <button
               type="submit"
-              className="flex-[2] bg-slate-900 text-white font-black py-3.5 rounded-xl shadow-xl shadow-slate-100 hover:bg-black transition-all text-xs uppercase tracking-wider"
+              className="min-h-[44px] flex-[2] bg-[#059669] hover:bg-[#047857] text-white font-semibold py-2.5 rounded-xl transition-colors text-xs sm:text-sm"
             >
-              {editingTenant ? 'সেভ করুন (Save Changes)' : 'যোগ করুন (Add Resident)'}
+              {editingTenant ? 'সেভ করুন' : 'ভাড়াটিয়া যোগ করুন'}
             </button>
           </div>
         </form>
