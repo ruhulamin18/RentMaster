@@ -38,6 +38,28 @@ import { deleteFileFromDrive } from '../services/driveService';
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
 
+const TAB_TO_PATH: Record<Tab, string> = {
+  search: '/',
+  calculator: '/calculator',
+  notices: '/notice',
+  vacant: '/vacant',
+  rules: '/rules',
+  contact: '/contact',
+  'tenant-portal': '/tenant-portal',
+  history: '/history',
+  tenants: '/tenants',
+  landlord: '/landlord',
+};
+
+const getTabFromPath = (pathname: string): Tab => {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  if (clean === '/notice' || clean === '/notices') return 'notices';
+  const entry = (Object.entries(TAB_TO_PATH) as [Tab, string][]).find(
+    ([, path]) => path === clean
+  );
+  return entry ? entry[0] : 'search';
+};
+
 const getStoredTenantSession = (): TenantSession | null => {
   try {
     const raw = localStorage.getItem(TENANT_SESSION_KEY);
@@ -73,7 +95,25 @@ const TrashIcon = () => (
 );
 
 const MainPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<Tab>('search');
+  const [activeTab, setActiveTabState] = useState<Tab>(() =>
+    getTabFromPath(window.location.pathname)
+  );
+
+  const setActiveTab = (nextTab: Tab) => {
+    setActiveTabState(nextTab);
+    const targetPath = TAB_TO_PATH[nextTab] || '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ tab: nextTab }, '', targetPath);
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveTabState(getTabFromPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
   const [editingReceiptId, setEditingReceiptId] = useState<string | null>(null);
   const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
   const [receiptToDelete, setReceiptToDelete] = useState<ReceiptRecord | null>(null);
