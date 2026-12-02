@@ -43,82 +43,113 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
 
   return (
     <footer className="mt-10 sm:mt-14 bg-white border-t border-slate-200 no-print print:hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {/* Top Grid: 2 cols on mobile, 3 cols on desktop */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-6 md:gap-8">
-          {/* Column 1: Brand Identity */}
-          <div className="col-span-2 md:col-span-1 space-y-3">
-            <button
-              type="button"
-              onClick={() => handleLinkClick('search')}
-              aria-label="হোম পেজে যান"
-              className="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
-            >
-              <img
-                src="/image/logo.jpg"
-                alt="RentMaster Logo"
-                className="h-11 sm:h-12 w-auto object-contain rounded-lg"
-              />
-            </button>
-            <p className="text-xs sm:text-sm text-[#475569] leading-relaxed max-w-sm">
-              আধুনিক ও স্বচ্ছ ভাড়া ব্যবস্থাপনা এবং ডিজিটাল রশিদ সংরক্ষণের নির্ভরযোগ্য মাধ্যম।
+      {/* Mobile Compact Pill Footer (Phone Mode Only) */}
+      <div className="md:hidden px-4 py-4">
+        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => handleLinkClick('search')}
+            aria-label="হোম পেজে যান"
+            className="inline-flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
+          >
+            <img
+              src="/image/logo.jpg"
+              alt="RentMaster Logo"
+              className="h-8 w-auto object-contain rounded-md"
+            />
+          </button>
+
+          <span className="h-7 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+
+          <div className="text-[11px] leading-snug text-[#475569] min-w-0">
+            <p className="truncate">&copy; 2026 RentMaster</p>
+            <p className="font-medium truncate">
+              Developed by{' '}
+              <span className="font-bold text-[#059669]">Md. Ruhul Amin</span>
             </p>
-          </div>
-
-          {/* Column 2: Quick Links */}
-          <div className="col-span-1 space-y-3">
-            <h3 className="text-sm font-bold text-[#0F172A]">দ্রুত লিংক</h3>
-            <ul className="space-y-2 text-xs sm:text-sm">
-              {QUICK_LINKS.map((link) => (
-                <li key={link.tab}>
-                  <button
-                    type="button"
-                    onClick={() => handleLinkClick(link.tab)}
-                    className="font-medium text-[#475569] hover:text-[#059669] transition-colors text-left py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
-                  >
-                    {link.label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Column 3: Live Contact Info */}
-          <div className="col-span-1 space-y-3 min-w-0">
-            <h3 className="text-sm font-bold text-[#0F172A]">যোগাযোগ ও ঠিকানা</h3>
-            <div className="space-y-2.5 text-xs sm:text-sm text-[#475569]">
-              <p className="flex items-start gap-2 min-w-0">
-                <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-                <span className="break-words min-w-0">{address}</span>
-              </p>
-              <p className="flex items-start gap-2 min-w-0">
-                <User className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-                <span className="font-semibold text-[#0F172A] break-words min-w-0">{ownerName}</span>
-              </p>
-              <p className="flex items-center gap-2 min-w-0">
-                <Phone className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                <a
-                  href={`tel:${cleanMobile}`}
-                  className="font-semibold text-[#059669] hover:text-[#047857] tabular-nums break-all transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
-                >
-                  {mobile}
-                </a>
-              </p>
-            </div>
           </div>
         </div>
       </div>
 
-      {/* Bottom Bar */}
-      <div className="bg-[#F8FAFC] border-t border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-[#475569]">
-          <p className="text-center sm:text-left">
-            &copy; 2026 RentMaster &bull; {houseName}. সর্বস্বত্ব সংরক্ষিত।
-          </p>
-          <p className="font-medium">
-            Developed by{' '}
-            <span className="font-bold text-[#059669]">Md. Ruhul Amin</span>
-          </p>
+      {/* Desktop 3-Column Footer */}
+      <div className="hidden md:block">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          {/* Top Grid: 3 cols on desktop */}
+          <div className="grid grid-cols-3 gap-8">
+            {/* Column 1: Brand Identity */}
+            <div className="col-span-1 space-y-3">
+              <button
+                type="button"
+                onClick={() => handleLinkClick('search')}
+                aria-label="হোম পেজে যান"
+                className="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+              >
+                <img
+                  src="/image/logo.jpg"
+                  alt="RentMaster Logo"
+                  className="h-11 sm:h-12 w-auto object-contain rounded-lg"
+                />
+              </button>
+              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed max-w-sm">
+                আধুনিক ও স্বচ্ছ ভাড়া ব্যবস্থাপনা এবং ডিজিটাল রশিদ সংরক্ষণের নির্ভরযোগ্য মাধ্যম।
+              </p>
+            </div>
+
+            {/* Column 2: Quick Links */}
+            <div className="col-span-1 space-y-3">
+              <h3 className="text-sm font-bold text-[#0F172A]">দ্রুত লিংক</h3>
+              <ul className="space-y-2 text-xs sm:text-sm">
+                {QUICK_LINKS.map((link) => (
+                  <li key={link.tab}>
+                    <button
+                      type="button"
+                      onClick={() => handleLinkClick(link.tab)}
+                      className="font-medium text-[#475569] hover:text-[#059669] transition-colors text-left py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
+                    >
+                      {link.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Column 3: Live Contact Info */}
+            <div className="col-span-1 space-y-3 min-w-0">
+              <h3 className="text-sm font-bold text-[#0F172A]">যোগাযোগ ও ঠিকানা</h3>
+              <div className="space-y-2.5 text-xs sm:text-sm text-[#475569]">
+                <p className="flex items-start gap-2 min-w-0">
+                  <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="break-words min-w-0">{address}</span>
+                </p>
+                <p className="flex items-start gap-2 min-w-0">
+                  <User className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="font-semibold text-[#0F172A] break-words min-w-0">{ownerName}</span>
+                </p>
+                <p className="flex items-center gap-2 min-w-0">
+                  <Phone className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <a
+                    href={`tel:${cleanMobile}`}
+                    className="font-semibold text-[#059669] hover:text-[#047857] tabular-nums break-all transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
+                  >
+                    {mobile}
+                  </a>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Bar */}
+        <div className="bg-[#F8FAFC] border-t border-slate-200/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-row justify-between items-center gap-2 text-xs text-[#475569]">
+            <p className="text-left">
+              &copy; 2026 RentMaster &bull; {houseName}. সর্বস্বত্ব সংরক্ষিত।
+            </p>
+            <p className="font-medium">
+              Developed by{' '}
+              <span className="font-bold text-[#059669]">Md. Ruhul Amin</span>
+            </p>
+          </div>
         </div>
       </div>
     </footer>
