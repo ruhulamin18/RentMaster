@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  BadgeCheck,
   Building2,
   Calendar,
   Camera,
@@ -625,36 +626,51 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4 min-w-0">
-            <button
-              type="button"
-              onClick={() => {
-                if (photoUrl) {
-                  setPreviewDoc({ title: 'ভাড়াটিয়ার ছবি', url: photoUrl });
-                } else {
-                  openEditModal();
-                }
-              }}
-              title={photoUrl ? 'ছবি বড় করে দেখুন' : 'প্রোফাইল ছবি আপলোড করুন'}
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 backdrop-blur-md border border-white/30 shadow-md flex items-center justify-center text-lg sm:text-xl font-bold tracking-wide shrink-0 overflow-hidden hover:ring-2 hover:ring-white/60 transition-all cursor-pointer"
-            >
-              {photoUrl && !photoLoadError ? (
-                <img
-                  src={getDriveImagePreviewUrl(photoUrl)}
-                  alt={session.tenantName}
-                  onError={() => setPhotoLoadError(true)}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                getInitials(session.tenantName)
-              )}
-            </button>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (photoUrl) {
+                    setPreviewDoc({ title: 'ভাড়াটিয়ার ছবি', url: photoUrl });
+                  } else {
+                    openEditModal();
+                  }
+                }}
+                title={photoUrl ? 'ছবি বড় করে দেখুন' : 'প্রোফাইল ছবি আপলোড করুন'}
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white/15 backdrop-blur-md border-2 border-white/40 ring-4 ring-white/15 shadow-lg flex items-center justify-center text-2xl sm:text-3xl font-bold tracking-wide overflow-hidden hover:ring-white/40 transition-all cursor-pointer"
+              >
+                {photoUrl && !photoLoadError ? (
+                  <img
+                    src={getDriveImagePreviewUrl(photoUrl)}
+                    alt={session.tenantName}
+                    onError={() => setPhotoLoadError(true)}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  getInitials(session.tenantName)
+                )}
+              </button>
+              <span
+                title="ভেরিফায়েড ভাড়াটিয়া"
+                className="absolute bottom-0.5 right-0.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white shadow-md flex items-center justify-center ring-2 ring-emerald-700"
+              >
+                <BadgeCheck className="w-4 h-4 sm:w-5 sm:h-5 text-sky-500" strokeWidth={2.25} aria-hidden="true" />
+              </span>
+            </div>
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white break-words">
                   {session.tenantName}
                 </h1>
+                <span
+                  title="ভেরিফায়েড ভাড়াটিয়া"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[11px] font-semibold text-white backdrop-blur-sm"
+                >
+                  <BadgeCheck className="w-3.5 h-3.5 text-sky-300 shrink-0" strokeWidth={2.25} aria-hidden="true" />
+                  <span>Verified</span>
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 mt-2">
