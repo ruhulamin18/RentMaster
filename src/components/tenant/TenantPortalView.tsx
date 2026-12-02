@@ -3,26 +3,47 @@ import {
   AlertCircle,
   Building2,
   Calendar,
+  Camera,
   CheckCircle2,
+  Edit3,
+  ExternalLink,
   Eye,
+  FileText,
+  IdCard,
   LogIn,
-  LogOut,
   MapPin,
   Phone,
   Receipt,
+  Save,
+  Trash2,
+  Upload,
+  User,
   Wallet,
+  X,
 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { LandlordInfo, ReceiptRecord, TenantSession } from '../../types';
 import {
   fetchTenantReceipts,
+  fetchTenantReceiptsByTenantId,
   subscribePublicBuildingProfile,
+  submitTenantUpdateRequest,
 } from '../../services/publicService';
+import {
+  DEFAULT_DRIVE_SCRIPT_URL,
+  deleteFileFromDrive,
+  extractDriveFileId,
+  getDriveImagePreviewUrl,
+  uploadFileToDrive,
+} from '../../services/driveService';
 import { cleanPhoneNumber, formatCurrency } from '../../utils/formatters';
+import { ConfirmModal } from '../common/ConfirmModal';
+import { DocType } from '../common/DocumentUploadCard';
 
 interface TenantPortalViewProps {
   session: TenantSession | null;
   onLoginSuccess: (session: TenantSession) => void;
-  onLogout: () => void;
+  onUpdateSession: (session: TenantSession) => void;
   onViewReceipt: (receipt: ReceiptRecord) => void;
 }
 
@@ -68,7 +89,7 @@ const getStatusBadge = (rec: ReceiptRecord) => {
 export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   session,
   onLoginSuccess,
-  onLogout,
+  onUpdateSession,
   onViewReceipt,
 }) => {
   const [flatInput, setFlatInput] = useState('');
@@ -79,6 +100,147 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   const [receipts, setReceipts] = useState<ReceiptRecord[]>([]);
   const [isLoadingReceipts, setIsLoadingReceipts] = useState(false);
   const [buildingProfile, setBuildingProfile] = useState<Partial<LandlordInfo> | null>(null);
+
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [photoLoadError, setPhotoLoadError] = useState(false);
+  const [nidUrl, setNidUrl] = useState('');
+  const [otherDocUrl, setOtherDocUrl] = useState('');
+  const [uploadingDoc, setUploadingDoc] = useState<DocType | null>(null);
+  const [deletingDoc, setDeletingDoc] = useState<DocType | null>(null);
+  const [docPendingDelete, setDocPendingDelete] = useState<{
+    type: DocType;
+    title: string;
+    url: string;
+  } | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    url: string;
+  } | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
+
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editMobile, setEditMobile] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileSaveMessage, setProfileSaveMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const docsStorageKey = session
+    ? `rentmaster_tenant_docs_${session.flatNo}_${cleanPhoneNumber(session.mobile)}`
+    : null;
+
+  useEffect(() => {
+    setPhotoLoadError(false);
+  }, [photoUrl]);
+
+  useEffect(() => {
+    if (!docsStorageKey) {
+      setPhotoUrl('');
+      setNidUrl('');
+      setOtherDocUrl('');
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(docsStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setPhotoUrl(parsed.photoUrl || '');
+        setNidUrl(parsed.nidUrl || '');
+        setOtherDocUrl(parsed.otherDocUrl || '');
+      }
+    } catch (err) {
+      console.warn('Could not read saved tenant docs:', err);
+    }
+  }, [docsStorageKey]);
+
+  const persistDocs = (next: {
+    photoUrl: string;
+    nidUrl: string;
+    otherDocUrl: string;
+  }) => {
+    if (!docsStorageKey) return;
+    try {
+      localStorage.setItem(docsStorageKey, JSON.stringify(next));
+    } catch (err) {
+      console.warn('Could not save tenant docs locally:', err);
+    }
+  };
+
+  const activeScriptUrl = (
+    buildingProfile?.driveUploadScriptUrl || DEFAULT_DRIVE_SCRIPT_URL
+  ).trim();
+
+  const handleTenantFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    docType: DocType
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !session) return;
+
+    setDocError(null);
+    setUploadingDoc(docType);
+    try {
+      const url = await uploadFileToDrive(
+        file,
+        session.flatNo,
+        session.tenantName,
+        docType,
+        activeScriptUrl
+      );
+      const next = {
+        photoUrl: docType === 'photo' ? url : photoUrl,
+        nidUrl: docType === 'nid' ? url : nidUrl,
+        otherDocUrl: docType === 'other' ? url : otherDocUrl,
+      };
+      setPhotoUrl(next.photoUrl);
+      setNidUrl(next.nidUrl);
+      setOtherDocUrl(next.otherDocUrl);
+      persistDocs(next);
+
+      if (docType === 'photo') {
+        onUpdateSession({ ...session, photoUrl: next.photoUrl });
+      }
+    } catch (err) {
+      setDocError(
+        err instanceof Error ? err.message : 'Google Drive-এ আপলোড করতে সমস্যা হয়েছে।'
+      );
+    } finally {
+      setUploadingDoc(null);
+    }
+  };
+
+  const confirmDeleteTenantDoc = async () => {
+    if (!docPendingDelete) return;
+    const { type: docType, url: currentUrl } = docPendingDelete;
+    setDocPendingDelete(null);
+    setDocError(null);
+    setDeletingDoc(docType);
+    try {
+      await deleteFileFromDrive(currentUrl, activeScriptUrl);
+      const next = {
+        photoUrl: docType === 'photo' ? '' : photoUrl,
+        nidUrl: docType === 'nid' ? '' : nidUrl,
+        otherDocUrl: docType === 'other' ? '' : otherDocUrl,
+      };
+      setPhotoUrl(next.photoUrl);
+      setNidUrl(next.nidUrl);
+      setOtherDocUrl(next.otherDocUrl);
+      persistDocs(next);
+
+      if (docType === 'photo' && session) {
+        onUpdateSession({ ...session, photoUrl: '' });
+      }
+    } catch (err) {
+      setDocError(
+        err instanceof Error ? err.message : 'Google Drive থেকে ডিলিট করতে সমস্যা হয়েছে।'
+      );
+    } finally {
+      setDeletingDoc(null);
+    }
+  };
 
   useEffect(() => {
     const unsubscribe = subscribePublicBuildingProfile((profile) => {
@@ -96,16 +258,51 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
     let active = true;
     const load = async () => {
       setIsLoadingReceipts(true);
-      const data = await fetchTenantReceipts(session.flatNo, session.mobile);
+      let data = await fetchTenantReceipts(session.flatNo, session.mobile);
+      if (data.length === 0 && session.ownerId && session.tenantId !== undefined) {
+        data = await fetchTenantReceiptsByTenantId(
+          session.ownerId,
+          session.tenantId,
+          session.flatNo
+        );
+      }
       if (!active) return;
       setReceipts(data);
       setIsLoadingReceipts(false);
+
+      if (data.length > 0) {
+        const latest = data[0];
+        const nextName = latest.tenantName || session.tenantName;
+        const nextMobile = latest.tenantPhone || latest.phone || session.mobile;
+        const nextOwnerId = session.ownerId || latest.ownerId;
+        const nextTenantId = session.tenantId ?? latest.tenantId;
+
+        if (
+          nextName !== session.tenantName ||
+          nextMobile !== session.mobile ||
+          nextOwnerId !== session.ownerId ||
+          nextTenantId !== session.tenantId
+        ) {
+          onUpdateSession({
+            ...session,
+            tenantName: nextName,
+            mobile: nextMobile,
+            ownerId: nextOwnerId,
+            tenantId: nextTenantId,
+          });
+        }
+      }
     };
     load();
+    const handleFocus = () => {
+      load();
+    };
+    window.addEventListener('focus', handleFocus);
     return () => {
       active = false;
+      window.removeEventListener('focus', handleFocus);
     };
-  }, [session]);
+  }, [session?.flatNo, session?.mobile, session?.ownerId, session?.tenantId]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,10 +324,27 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       }
 
       const latest = matched[0];
+      const flatNo = latest.flatNo || cleanFlat.toUpperCase();
+      const mobile = latest.tenantPhone || latest.phone || cleanMobile;
+      let savedPhotoUrl = '';
+      try {
+        const savedDocsRaw = localStorage.getItem(
+          `rentmaster_tenant_docs_${flatNo}_${cleanPhoneNumber(mobile)}`
+        );
+        if (savedDocsRaw) {
+          savedPhotoUrl = JSON.parse(savedDocsRaw).photoUrl || '';
+        }
+      } catch {
+        savedPhotoUrl = '';
+      }
+
       const nextSession: TenantSession = {
-        flatNo: latest.flatNo || cleanFlat.toUpperCase(),
-        mobile: latest.tenantPhone || latest.phone || cleanMobile,
+        flatNo,
+        mobile,
         tenantName: latest.tenantName || 'ভাড়াটিয়া',
+        tenantId: latest.tenantId,
+        ownerId: latest.ownerId,
+        photoUrl: savedPhotoUrl || undefined,
       };
 
       setReceipts(matched);
@@ -159,6 +373,110 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
   const houseName = buildingProfile?.houseName || 'Hazi Vila';
   const ownerTel = cleanPhoneNumber(buildingProfile?.mobile || '01712011254') || '01712011254';
+
+  const openEditModal = () => {
+    if (!session) return;
+    setEditName(session.tenantName);
+    setEditMobile(session.mobile);
+    setProfileSaveMessage(null);
+    setDocError(null);
+    setIsEditModalOpen(true);
+  };
+
+  const handleSaveProfileInfo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!session) return;
+
+    const trimmedName = editName.trim();
+    const trimmedMobile = editMobile.trim();
+    if (!trimmedName || !trimmedMobile) {
+      setProfileSaveMessage({
+        type: 'error',
+        text: 'অনুগ্রহ করে নাম এবং মোবাইল নম্বর সঠিকভাবে লিখুন।',
+      });
+      return;
+    }
+
+    const isNameChanged = trimmedName !== session.tenantName.trim();
+    const isMobileChanged = trimmedMobile !== session.mobile.trim();
+    if (!isNameChanged && !isMobileChanged) {
+      setProfileSaveMessage({
+        type: 'error',
+        text: 'নাম বা মোবাইল নম্বরে কোনো পরিবর্তন করা হয়নি।',
+      });
+      return;
+    }
+
+    setIsSavingProfile(true);
+    setProfileSaveMessage(null);
+
+    try {
+      const ownerId = session.ownerId || receipts[0]?.ownerId || '';
+      const tenantId = session.tenantId ?? receipts[0]?.tenantId;
+      const receiptIds = receipts.map((r) => r.id).filter(Boolean);
+
+      const reqResult = await submitTenantUpdateRequest({
+        ownerId,
+        tenantId,
+        flatNo: session.flatNo,
+        currentName: session.tenantName,
+        currentMobile: session.mobile,
+        requestedName: trimmedName,
+        requestedMobile: trimmedMobile,
+        photoUrl,
+        nidUrl,
+        otherDocUrl,
+        receiptIds,
+      });
+
+      if (reqResult.permissionDenied) {
+        setProfileSaveMessage({
+          type: 'error',
+          text: 'রিকোয়েস্ট পাঠানো যায়নি। Firebase Console-এ Firestore Rules-এ tenant_update_requests-এর অনুমতি যুক্ত করুন।',
+        });
+      } else if (reqResult.submitted) {
+        setProfileSaveMessage({
+          type: 'success',
+          text: 'আপনার তথ্য পরিবর্তনের রিকোয়েস্ট অ্যাডমিনের কাছে পাঠানো হয়েছে! অ্যাডমিন Approve করলে ডাটাবেজে আপডেট হবে।',
+        });
+      }
+    } catch (err) {
+      console.error('Failed to submit tenant update request:', err);
+      setProfileSaveMessage({
+        type: 'error',
+        text: 'রিকোয়েস্ট পাঠাতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
+      });
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const docItems = [
+    {
+      type: 'photo' as DocType,
+      shortTitle: 'ছবি',
+      title: 'ভাড়াটিয়ার ছবি',
+      icon: Camera,
+      accept: 'image/*',
+      value: photoUrl,
+    },
+    {
+      type: 'nid' as DocType,
+      shortTitle: 'NID',
+      title: 'NID / পরিচয়পত্র',
+      icon: IdCard,
+      accept: 'image/*,.pdf',
+      value: nidUrl,
+    },
+    {
+      type: 'other' as DocType,
+      shortTitle: 'অন্যান্য',
+      title: 'অন্যান্য (Image/PDF)',
+      icon: FileText,
+      accept: 'image/*,.pdf',
+      value: otherDocUrl,
+    },
+  ] as const;
 
   // Login View
   if (!session) {
@@ -295,33 +613,56 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   return (
     <section className="max-w-5xl mx-auto space-y-6">
       {/* Top Resident Identity Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 p-5 sm:p-6 text-white shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-800 via-emerald-600 to-teal-600 p-5 sm:p-7 text-white shadow-md">
         <div
-          className="pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full bg-white/10 blur-2xl"
+          className="pointer-events-none absolute -top-16 -right-14 w-56 h-56 rounded-full bg-white/10 blur-3xl"
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute -bottom-14 -left-10 w-40 h-40 rounded-full bg-white/10 blur-2xl"
+          className="pointer-events-none absolute -bottom-16 -left-12 w-48 h-48 rounded-full bg-teal-300/15 blur-3xl"
           aria-hidden="true"
         />
 
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4 min-w-0">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-lg sm:text-xl font-bold tracking-wide shrink-0">
-              {getInitials(session.tenantName)}
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (photoUrl) {
+                  setPreviewDoc({ title: 'ভাড়াটিয়ার ছবি', url: photoUrl });
+                } else {
+                  openEditModal();
+                }
+              }}
+              title={photoUrl ? 'ছবি বড় করে দেখুন' : 'প্রোফাইল ছবি আপলোড করুন'}
+              className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 backdrop-blur-md border border-white/30 shadow-md flex items-center justify-center text-lg sm:text-xl font-bold tracking-wide shrink-0 overflow-hidden hover:ring-2 hover:ring-white/60 transition-all cursor-pointer"
+            >
+              {photoUrl && !photoLoadError ? (
+                <img
+                  src={getDriveImagePreviewUrl(photoUrl)}
+                  alt={session.tenantName}
+                  onError={() => setPhotoLoadError(true)}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                getInitials(session.tenantName)
+              )}
+            </button>
 
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white break-words">
-                {session.tenantName}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white break-words">
+                  {session.tenantName}
+                </h1>
+              </div>
 
               <div className="flex flex-wrap items-center gap-2 mt-2">
-                <span className="bg-white/15 backdrop-blur-sm border border-white/20 px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 tabular-nums">
+                <span className="bg-white/15 backdrop-blur-sm border border-white/25 px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 tabular-nums">
                   <Building2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>ফ্ল্যাট {session.flatNo}</span>
                 </span>
-                <span className="bg-black/15 border border-white/10 px-2.5 py-1 rounded-lg text-xs font-medium text-emerald-50 inline-flex items-center gap-1.5 tabular-nums">
+                <span className="bg-black/15 border border-white/15 px-2.5 py-1 rounded-lg text-xs font-medium text-emerald-50 inline-flex items-center gap-1.5 tabular-nums">
                   <Phone className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{session.mobile}</span>
                 </span>
@@ -336,12 +677,61 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
           <button
             type="button"
-            onClick={onLogout}
-            className="min-h-[44px] w-full sm:w-auto px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-sm shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            onClick={openEditModal}
+            className="min-h-[44px] w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 shadow-sm text-sm font-bold inline-flex items-center justify-center gap-2 transition-all shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white cursor-pointer"
           >
-            <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>লগআউট</span>
+            <Edit3 className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>তথ্য আপডেট করুন</span>
           </button>
+        </div>
+
+        {/* Compact Document Status & Quick View Strip */}
+        <div className="relative z-10 mt-5 pt-4 border-t border-white/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-50 shrink-0">
+            <FileText className="w-3.5 h-3.5 text-emerald-200" strokeWidth={1.75} />
+            <span>আমার ডকুমেন্টস:</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1 sm:max-w-2xl">
+            {docItems.map((docItem) => {
+              const Icon = docItem.icon;
+              const hasDoc = Boolean(docItem.value);
+              return (
+                <button
+                  key={docItem.type}
+                  type="button"
+                  onClick={() => {
+                    if (hasDoc) {
+                      setPreviewDoc({ title: docItem.title, url: docItem.value });
+                    } else {
+                      openEditModal();
+                    }
+                  }}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                    hasDoc
+                      ? 'bg-white/15 hover:bg-white/25 border-white/25 text-white'
+                      : 'bg-black/10 hover:bg-black/20 border-white/15 text-emerald-100/85'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                    <span className="truncate">{docItem.shortTitle}</span>
+                  </span>
+                  {hasDoc ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] bg-emerald-400/25 text-white px-2 py-0.5 rounded-md shrink-0">
+                      <Eye className="w-3 h-3" strokeWidth={2} />
+                      <span>দেখুন</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-emerald-100/80 shrink-0">
+                      <Upload className="w-3 h-3" strokeWidth={1.75} />
+                      <span>আপলোড</span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -538,6 +928,327 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
           </>
         )}
       </div>
+
+      {/* Update Information & Documents Modal */}
+      {isEditModalOpen && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsEditModalOpen(false);
+          }}
+        >
+          <div className="bg-white w-full max-w-xl rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-[#F8FAFC]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                  <Edit3 className="w-4 h-4" strokeWidth={2} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#0F172A] truncate">
+                    তথ্য ও ডকুমেন্টস আপডেট করুন
+                  </h3>
+                  <p className="text-xs text-[#475569] truncate">
+                    ফ্ল্যাট {session.flatNo} &bull; {houseName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditModalOpen(false)}
+                aria-label="বন্ধ করুন"
+                className="min-h-[36px] min-w-[36px] rounded-lg border border-[#E2E8F0] bg-white hover:bg-rose-50 text-[#475569] hover:text-rose-600 flex items-center justify-center transition-colors"
+              >
+                <X className="w-4 h-4" strokeWidth={2} />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-6">
+              {/* Personal Info Update Form */}
+              <form onSubmit={handleSaveProfileInfo} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    ব্যক্তিগত তথ্য
+                  </h4>
+                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                    ফ্ল্যাট {session.flatNo}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-tenant-name" className="text-xs font-semibold text-slate-700 block">
+                      ভাড়াটিয়ার নাম
+                    </label>
+                    <div className="relative flex items-center">
+                      <User
+                        className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none"
+                        strokeWidth={1.75}
+                      />
+                      <input
+                        id="edit-tenant-name"
+                        type="text"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        required
+                        className="w-full h-11 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label htmlFor="edit-tenant-mobile" className="text-xs font-semibold text-slate-700 block">
+                      মোবাইল নম্বর
+                    </label>
+                    <div className="relative flex items-center">
+                      <Phone
+                        className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none"
+                        strokeWidth={1.75}
+                      />
+                      <input
+                        id="edit-tenant-mobile"
+                        type="tel"
+                        inputMode="tel"
+                        value={editMobile}
+                        onChange={(e) => setEditMobile(e.target.value)}
+                        required
+                        className="w-full h-11 pl-9 pr-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 tabular-nums focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {profileSaveMessage && (
+                  <div
+                    role="status"
+                    className={`rounded-xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold border ${
+                      profileSaveMessage.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                  >
+                    {profileSaveMessage.type === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" strokeWidth={2} />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" strokeWidth={2} />
+                    )}
+                    <span>{profileSaveMessage.text}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSavingProfile}
+                  className="w-full min-h-[44px] rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  {isSavingProfile ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>রিকোয়েস্ট পাঠানো হচ্ছে...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4" strokeWidth={1.75} />
+                      <span>অ্যাডমিনের কাছে আপডেট রিকোয়েস্ট পাঠান</span>
+                    </>
+                  )}
+                </button>
+              </form>
+
+              <div className="border-t border-slate-200 pt-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    ডকুমেন্টস আপলোড (Google Drive)
+                  </h4>
+                  <span className="text-[11px] text-slate-500">
+                    ফাইল বা ক্যামেরা দিয়ে আপলোড করুন
+                  </span>
+                </div>
+
+                {docError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 flex items-center gap-2 text-xs font-semibold text-rose-800"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" strokeWidth={2} />
+                    <span>{docError}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {docItems.map((docItem) => {
+                    const Icon = docItem.icon;
+                    const isUploading = uploadingDoc === docItem.type;
+                    const isDeleting = deletingDoc === docItem.type;
+
+                    return (
+                      <div
+                        key={docItem.type}
+                        className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5 truncate">
+                            <Icon className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={1.75} />
+                            <span className="truncate">{docItem.title}</span>
+                          </span>
+                          {docItem.value && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDocPendingDelete({
+                                  type: docItem.type,
+                                  title: docItem.title,
+                                  url: docItem.value,
+                                })
+                              }
+                              disabled={isDeleting}
+                              aria-label={`${docItem.title} মুছুন`}
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 disabled:opacity-50"
+                            >
+                              {isDeleting ? (
+                                <span className="w-3.5 h-3.5 border-2 border-rose-600 border-t-transparent rounded-full animate-spin block" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              )}
+                            </button>
+                          )}
+                        </div>
+
+                        {isUploading ? (
+                          <div className="min-h-[44px] rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-2 flex flex-col justify-center gap-1.5">
+                            <span className="text-[11px] font-semibold text-emerald-700 text-center">
+                              আপলোড হচ্ছে...
+                            </span>
+                            <div className="w-full h-1.5 bg-emerald-200 rounded-full overflow-hidden">
+                              <motion.div
+                                className="h-full w-1/2 bg-emerald-600 rounded-full"
+                                initial={{ x: '-100%' }}
+                                animate={{ x: '220%' }}
+                                transition={{ repeat: Infinity, duration: 1.15, ease: 'easeInOut' }}
+                              />
+                            </div>
+                          </div>
+                        ) : docItem.value ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewDoc({ title: docItem.title, url: docItem.value })
+                            }
+                            className="min-h-[42px] w-full rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+                            <span>প্রিভিউ দেখুন</span>
+                          </button>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <label className="min-h-[40px] rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors">
+                              <Upload className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={1.75} />
+                              <span>ফাইল</span>
+                              <input
+                                type="file"
+                                accept={docItem.accept}
+                                onChange={(e) => handleTenantFileUpload(e, docItem.type)}
+                                className="hidden"
+                              />
+                            </label>
+                            <label className="min-h-[40px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors">
+                              <Camera className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                              <span>ক্যামেরা</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                onChange={(e) => handleTenantFileUpload(e, docItem.type)}
+                                className="hidden"
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        isOpen={Boolean(docPendingDelete)}
+        title="ডকুমেন্ট ডিলিট করবেন?"
+        description={
+          docPendingDelete
+            ? `আপনি কি নিশ্চিত যে "${docPendingDelete.title}" ফাইলটি ওয়েবসাইট ও Google Drive (Trash) থেকে ডিলিট করতে চান?`
+            : null
+        }
+        confirmLabel="হ্যাঁ, ডিলিট করুন"
+        cancelLabel="বাতিল"
+        icon={<Trash2 className="w-7 h-7" strokeWidth={1.75} />}
+        onConfirm={confirmDeleteTenantDoc}
+        onCancel={() => setDocPendingDelete(null)}
+      />
+
+      {/* In-App Document Preview Modal (View without leaving for Drive) */}
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewDoc(null);
+          }}
+        >
+          <div className="bg-white w-full max-w-2xl rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-4 sm:px-6 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-[#F8FAFC]">
+              <h3 className="text-sm sm:text-base font-bold text-[#0F172A] truncate">
+                {previewDoc.title}
+              </h3>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={previewDoc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#059669] inline-flex items-center gap-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span>Drive-এ খুলুন</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  aria-label="বন্ধ করুন"
+                  className="min-h-[36px] min-w-[36px] rounded-lg border border-[#E2E8F0] bg-white hover:bg-rose-50 text-[#475569] hover:text-rose-600 flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" strokeWidth={2} />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-slate-100 min-h-[380px] sm:min-h-[480px]">
+              {extractDriveFileId(previewDoc.url) ? (
+                <iframe
+                  src={`https://drive.google.com/file/d/${extractDriveFileId(
+                    previewDoc.url
+                  )}/preview`}
+                  title={previewDoc.title}
+                  className="w-full h-[380px] sm:h-[480px] border-0"
+                  allow="autoplay"
+                />
+              ) : (
+                <div className="p-8 text-center space-y-3">
+                  <p className="text-sm text-[#475569]">প্রিভিউ লোড করা যায়নি।</p>
+                  <a
+                    href={previewDoc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#059669] text-white text-xs font-semibold"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>লিংক খুলুন</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

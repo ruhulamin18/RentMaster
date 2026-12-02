@@ -104,6 +104,27 @@ export interface TenantSession {
   flatNo: string;
   mobile: string;
   tenantName: string;
+  tenantId?: number | string;
+  ownerId?: string;
+  photoUrl?: string;
+}
+
+export interface TenantUpdateRequest {
+  id: string;
+  ownerId: string;
+  tenantId?: number | string;
+  flatNo: string;
+  currentName: string;
+  currentMobile: string;
+  requestedName: string;
+  requestedMobile: string;
+  photoUrl?: string;
+  nidUrl?: string;
+  otherDocUrl?: string;
+  receiptIds?: string[];
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export type Tab =

@@ -84,6 +84,14 @@ export const extractDriveFileId = (url: string): string | null => {
   return null;
 };
 
+export const getDriveImagePreviewUrl = (url: string): string => {
+  const fileId = extractDriveFileId(url);
+  if (fileId) {
+    return `https://drive.google.com/thumbnail?id=${fileId}&sz=w400`;
+  }
+  return url;
+};
+
 export const deleteFileFromDrive = async (
   fileUrl: string,
   scriptUrl?: string

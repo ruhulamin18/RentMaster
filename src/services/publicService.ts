@@ -20,6 +20,7 @@ import {
   LandlordInfo,
   NoticeItem,
   ReceiptRecord,
+  TenantUpdateRequest,
   VacantFlatItem,
 } from '../types';
 import { normalizePhone, normalizeStr } from '../utils/searchHelpers';
@@ -246,7 +247,14 @@ export const fetchTenantReceipts = async (
     }
 
     const matched = snap.docs
-      .map((d) => ({ id: d.id, ...d.data() } as ReceiptRecord))
+      .map((d) => {
+        const data = d.data() as Omit<ReceiptRecord, 'id'>;
+        return {
+          id: d.id,
+          ...data,
+          ownerId: data.ownerId || d.ref.parent.parent?.id,
+        } as ReceiptRecord;
+      })
       .filter((r) => {
         const recFlat = r.flatNoNorm || normalizeStr(r.flatNo);
         if (recFlat !== flatNorm) return false;
@@ -266,4 +274,226 @@ export const fetchTenantReceipts = async (
     console.error('fetchTenantReceipts error:', error);
     return [];
   }
+};
+
+export const fetchTenantReceiptsByTenantId = async (
+  ownerId: string,
+  tenantId: number | string,
+  flatNo: string
+): Promise<ReceiptRecord[]> => {
+  if (!ownerId || tenantId === undefined || tenantId === null || !flatNo) return [];
+  try {
+    const receiptsRef = collection(db, `users/${ownerId}/receipts`);
+    const flatNorm = normalizeStr(flatNo.trim());
+    let snap = await getDocs(query(receiptsRef, where('flatNoNorm', '==', flatNorm), limit(200)));
+    if (snap.empty) {
+      snap = await getDocs(receiptsRef);
+    }
+    const matched = snap.docs
+      .map((d) => {
+        const data = d.data() as Omit<ReceiptRecord, 'id'>;
+        return {
+          id: d.id,
+          ...data,
+          ownerId: data.ownerId || ownerId,
+        } as ReceiptRecord;
+      })
+      .filter(
+        (r) =>
+          String(r.tenantId) === String(tenantId) ||
+          (r.flatNoNorm || normalizeStr(r.flatNo)) === flatNorm
+      );
+
+    return matched.sort(
+      (a, b) =>
+        getRecordTimestamp(b.createdAt, b.paymentDate) -
+        getRecordTimestamp(a.createdAt, a.paymentDate)
+    );
+  } catch (error) {
+    console.error('fetchTenantReceiptsByTenantId error:', error);
+    return [];
+  }
+};
+
+export const submitTenantUpdateRequest = async (params: {
+  ownerId: string;
+  tenantId?: number | string;
+  flatNo: string;
+  currentName: string;
+  currentMobile: string;
+  requestedName: string;
+  requestedMobile: string;
+  photoUrl?: string;
+  nidUrl?: string;
+  otherDocUrl?: string;
+  receiptIds?: string[];
+}): Promise<{ submitted: boolean; requestId?: string; permissionDenied?: boolean }> => {
+  try {
+    const payload: Record<string, any> = {
+      ownerId: params.ownerId || '',
+      flatNo: params.flatNo,
+      currentName: params.currentName,
+      currentMobile: params.currentMobile,
+      requestedName: params.requestedName.trim(),
+      requestedMobile: params.requestedMobile.trim(),
+      receiptIds: params.receiptIds || [],
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (params.tenantId !== undefined && params.tenantId !== null) {
+      payload.tenantId = params.tenantId;
+    }
+    if (params.photoUrl) payload.photoUrl = params.photoUrl;
+    if (params.nidUrl) payload.nidUrl = params.nidUrl;
+    if (params.otherDocUrl) payload.otherDocUrl = params.otherDocUrl;
+
+    const ref = await addDoc(collection(db, 'tenant_update_requests'), payload);
+    return { submitted: true, requestId: ref.id };
+  } catch (error: any) {
+    const code = error?.code || '';
+    const message = String(error?.message || '').toLowerCase();
+    if (code === 'permission-denied' || message.includes('permission')) {
+      console.warn('Firestore permission denied for tenant_update_requests:', error);
+      return { submitted: false, permissionDenied: true };
+    }
+    throw error;
+  }
+};
+
+export const subscribeTenantUpdateRequests = (
+  ownerId: string,
+  callback: (requests: TenantUpdateRequest[]) => void
+) => {
+  const q = query(
+    collection(db, 'tenant_update_requests'),
+    where('ownerId', '==', ownerId)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<TenantUpdateRequest, 'id'>),
+        }))
+        .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+      callback(items);
+    },
+    (error) => {
+      console.warn('Could not subscribe to tenant_update_requests:', error);
+      callback([]);
+    }
+  );
+};
+
+export const approveTenantUpdateRequest = async (
+  ownerId: string,
+  request: TenantUpdateRequest
+): Promise<void> => {
+  const trimmedName = request.requestedName.trim();
+  const trimmedMobile = request.requestedMobile.trim();
+
+  // 1. Update matching tenant doc(s) in users/{ownerId}/tenants
+  const tenantsColRef = collection(db, `users/${ownerId}/tenants`);
+  const tenantPayload: Record<string, any> = {
+    name: trimmedName,
+    phone: trimmedMobile,
+    ownerId,
+  };
+  if (request.photoUrl) tenantPayload.photoUrl = request.photoUrl;
+  if (request.nidUrl) tenantPayload.nidUrl = request.nidUrl;
+  if (request.otherDocUrl) tenantPayload.otherDocUrl = request.otherDocUrl;
+
+  let updatedAnyTenantDoc = false;
+  if (
+    request.tenantId !== undefined &&
+    request.tenantId !== null &&
+    String(request.tenantId).trim() !== ''
+  ) {
+    const byIdSnap = await getDocs(
+      query(tenantsColRef, where('id', '==', Number(request.tenantId)))
+    );
+    if (!byIdSnap.empty) {
+      await Promise.all(
+        byIdSnap.docs.map((d) => updateDoc(d.ref, tenantPayload))
+      );
+      updatedAnyTenantDoc = true;
+    }
+  }
+
+  if (!updatedAnyTenantDoc && request.flatNo) {
+    const byFlatSnap = await getDocs(
+      query(tenantsColRef, where('flatNo', '==', request.flatNo))
+    );
+    if (!byFlatSnap.empty) {
+      await Promise.all(
+        byFlatSnap.docs.map((d) => updateDoc(d.ref, tenantPayload))
+      );
+      updatedAnyTenantDoc = true;
+    }
+  }
+
+  if (
+    !updatedAnyTenantDoc &&
+    request.tenantId !== undefined &&
+    request.tenantId !== null &&
+    String(request.tenantId).trim() !== ''
+  ) {
+    await setDoc(
+      doc(db, `users/${ownerId}/tenants/${request.tenantId}`),
+      { ...tenantPayload, id: Number(request.tenantId), flatNo: request.flatNo },
+      { merge: true }
+    );
+  }
+
+  // 2. Update matching receipts in users/{ownerId}/receipts
+  const nameNorm = normalizeStr(trimmedName);
+  const phoneNorm = stripBDCountryCode(normalizePhone(trimmedMobile));
+  const receiptUpdateData = {
+    tenantName: trimmedName,
+    tenantNameNorm: nameNorm,
+    tenantPhone: trimmedMobile,
+    tenantPhoneNorm: phoneNorm,
+    updatedAt: serverTimestamp(),
+  };
+
+  const receiptIds = request.receiptIds || [];
+  if (receiptIds.length > 0) {
+    await Promise.all(
+      receiptIds.map((receiptId) =>
+        updateDoc(doc(db, `users/${ownerId}/receipts/${receiptId}`), receiptUpdateData)
+      )
+    );
+  } else if (request.flatNo) {
+    const flatNorm = normalizeStr(request.flatNo);
+    const receiptsCol = collection(db, `users/${ownerId}/receipts`);
+    let receiptsSnap = await getDocs(
+      query(receiptsCol, where('flatNoNorm', '==', flatNorm))
+    );
+    if (receiptsSnap.empty) {
+      receiptsSnap = await getDocs(receiptsCol);
+    }
+    const matchingDocs = receiptsSnap.docs.filter(
+      (d) => (d.data().flatNoNorm || normalizeStr(d.data().flatNo)) === flatNorm
+    );
+    if (matchingDocs.length > 0) {
+      await Promise.all(
+        matchingDocs.map((d) => updateDoc(d.ref, receiptUpdateData))
+      );
+    }
+  }
+
+  // 3. Mark request as approved
+  await updateDoc(doc(db, 'tenant_update_requests', request.id), {
+    status: 'approved',
+    updatedAt: serverTimestamp(),
+  });
+};
+
+export const rejectTenantUpdateRequest = async (requestId: string): Promise<void> => {
+  await updateDoc(doc(db, 'tenant_update_requests', requestId), {
+    status: 'rejected',
+    updatedAt: serverTimestamp(),
+  });
 };

@@ -1,6 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowRight,
+  Bell,
   Camera,
+  Check,
   ExternalLink,
   FileText,
   IdCard,
@@ -15,7 +18,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { Tenant } from '../../types';
+import { Tenant, TenantUpdateRequest } from '../../types';
 import { GOOGLE_DRIVE_FOLDER_URL } from '../../services/driveService';
 import { formatCurrency, toBengaliDigits } from '../../utils/formatters';
 import { AdminRestrictedCard } from '../dashboard/AdminRestrictedCard';
@@ -25,6 +28,9 @@ interface TenantDirectoryProps {
   isAdmin: boolean;
   tenants: Tenant[];
   driveScriptUrl?: string;
+  updateRequests?: TenantUpdateRequest[];
+  onApproveUpdateRequest?: (request: TenantUpdateRequest) => Promise<void>;
+  onRejectUpdateRequest?: (requestId: string) => Promise<void>;
   onSignIn: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onSaveTenant: (tenant: Tenant) => Promise<void> | void;
   onRequestDeleteTenant: (tenant: Tenant) => void;
@@ -34,6 +40,9 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
   isAdmin,
   tenants,
   driveScriptUrl,
+  updateRequests = [],
+  onApproveUpdateRequest,
+  onRejectUpdateRequest,
   onSignIn,
   onSaveTenant,
   onRequestDeleteTenant,
@@ -41,6 +50,12 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+
+  const pendingRequests = useMemo(
+    () => updateRequests.filter((r) => r.status === 'pending'),
+    [updateRequests]
+  );
 
   const sortedAndFilteredTenants = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
@@ -84,6 +99,154 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Pending Tenant Update Requests */}
+      {pendingRequests.length > 0 && (
+        <div className="bg-amber-50/70 rounded-2xl border border-amber-200 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4" strokeWidth={2} />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                  ভাড়াটিয়া তথ্য পরিবর্তনের রিকোয়েস্ট
+                </h2>
+                <p className="text-xs text-slate-600">
+                  অনুমোদন (Approve) করলে নাম, নম্বর ও ডকুমেন্ট সরাসরি ডাটাবেজে আপডেট হয়ে যাবে।
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold tabular-nums">
+              {toBengaliDigits(pendingRequests.length)} টি অপেক্ষমাণ
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {pendingRequests.map((req) => {
+              const isBusy = processingRequestId === req.id;
+              const isNameChanged = req.requestedName.trim() !== req.currentName.trim();
+              const isMobileChanged = req.requestedMobile.trim() !== req.currentMobile.trim();
+              return (
+                <div
+                  key={req.id}
+                  className="bg-white rounded-xl border border-amber-200/80 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xs"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                        ফ্ল্যাট {req.flatNo}
+                      </span>
+                      {isNameChanged ? (
+                        <span className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 flex-wrap">
+                          <span className="text-slate-500 line-through">{req.currentName}</span>
+                          <ArrowRight className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-slate-900 font-bold">{req.requestedName}</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs font-bold text-slate-900">
+                          {req.currentName}
+                        </span>
+                      )}
+                    </div>
+
+                    {isMobileChanged && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
+                        <Phone className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} />
+                        <span className="text-slate-500 line-through">{req.currentMobile}</span>
+                        <ArrowRight className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="font-bold text-slate-900">{req.requestedMobile}</span>
+                      </div>
+                    )}
+
+                    {(req.photoUrl || req.nidUrl || req.otherDocUrl) && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {req.photoUrl && (
+                          <a
+                            href={req.photoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold"
+                          >
+                            <Camera className="w-3 h-3 text-emerald-600" />
+                            <span>ছবি</span>
+                          </a>
+                        )}
+                        {req.nidUrl && (
+                          <a
+                            href={req.nidUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold"
+                          >
+                            <IdCard className="w-3 h-3 text-emerald-600" />
+                            <span>NID</span>
+                          </a>
+                        )}
+                        {req.otherDocUrl && (
+                          <a
+                            href={req.otherDocUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold"
+                          >
+                            <FileText className="w-3 h-3 text-emerald-600" />
+                            <span>অন্যান্য</span>
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={async () => {
+                        if (!onApproveUpdateRequest) return;
+                        setProcessingRequestId(req.id);
+                        try {
+                          await onApproveUpdateRequest(req);
+                        } catch (err) {
+                          console.error('Failed to approve tenant update request:', err);
+                          alert('রিকোয়েস্ট Approve করতে সমস্যা হয়েছে।');
+                        } finally {
+                          setProcessingRequestId(null);
+                        }
+                      }}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" strokeWidth={2.25} />
+                      <span>{isBusy ? 'অপেক্ষা করুন...' : 'Approve করুন'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={async () => {
+                        if (!onRejectUpdateRequest) return;
+                        setProcessingRequestId(req.id);
+                        try {
+                          await onRejectUpdateRequest(req.id);
+                        } catch (err) {
+                          console.error('Failed to reject tenant update request:', err);
+                          alert('রিকোয়েস্ট বাতিল করতে সমস্যা হয়েছে।');
+                        } finally {
+                          setProcessingRequestId(null);
+                        }
+                      }}
+                      className="min-h-[38px] px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold inline-flex items-center gap-1 transition-colors disabled:opacity-60 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={2} />
+                      <span>বাতিল</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Header & Actions */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
