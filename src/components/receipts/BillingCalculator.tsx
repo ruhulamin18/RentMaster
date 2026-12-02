@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
-  Calendar,
   CheckCircle2,
   FileText,
   Phone,
@@ -12,6 +11,7 @@ import {
 import { BillData, CalculationResult, LandlordInfo, Tenant } from '../../types';
 import { MONTHS } from '../../utils/constants';
 import { formatCurrency } from '../../utils/formatters';
+import { DateSelect, MonthSelect, TenantSelect } from '../common/CustomPickers';
 import { ReceiptCard } from './ReceiptCard';
 
 interface BillingCalculatorProps {
@@ -19,6 +19,7 @@ interface BillingCalculatorProps {
   result: CalculationResult | null;
   editingReceiptId: string | null;
   isSubmitting?: boolean;
+  isAdmin?: boolean;
   autoFilledFromMonth?: string | null;
   tenants: Tenant[];
   landlord: LandlordInfo;
@@ -61,6 +62,7 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
   result,
   editingReceiptId,
   isSubmitting = false,
+  isAdmin = false,
   autoFilledFromMonth = null,
   tenants,
   landlord,
@@ -83,6 +85,14 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
 
   const paidAmount = Math.max(0, Number(formData.paidAmount) || 0);
   const remainingDue = liveTotalBill - paidAmount;
+  const sortedTenants = useMemo(() => {
+    return [...tenants].sort((a, b) =>
+      (a.flatNo || '').localeCompare(b.flatNo || '', undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    );
+  }, [tenants]);
   const selectedTenant = tenants.find((t) => t.id === Number(formData.tenantId));
 
   const handleNumberChange = (field: keyof BillData, rawValue: string) => {
@@ -141,29 +151,21 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
               </h2>
 
               <div className="space-y-1.5">
-                <label htmlFor="calc-tenant" className="text-xs font-semibold text-[#475569] block">
+                <label className="text-xs font-semibold text-[#475569] block">
                   ভাড়াটিয়া নির্বাচন করুন *
                 </label>
-                <select
-                  id="calc-tenant"
+                <TenantSelect
+                  tenants={sortedTenants}
                   value={formData.tenantId}
-                  onChange={(e) => {
+                  onChange={(val) => {
                     setValidationError(null);
-                    onInputChange('tenantId', e.target.value);
+                    onInputChange('tenantId', val);
                   }}
-                  className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-semibold text-sm text-[#0F172A] cursor-pointer transition-colors"
-                >
-                  <option value="">ভাড়াটিয়া বেছে নিন...</option>
-                  {tenants.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      [{t.flatNo}] {t.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
-              {/* Compact Resident Info Strip */}
-              {selectedTenant && (
+              {/* Compact Resident Info Strip (Admin Only) */}
+              {isAdmin && selectedTenant && (
                 <div className="bg-slate-50 border border-[#E2E8F0] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-[#475569]">ফ্ল্যাট:</span>
@@ -184,39 +186,25 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="rentMonth" className="text-xs font-semibold text-[#475569] block">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                <div className="space-y-1.5 min-w-0">
+                  <label className="text-[11px] sm:text-xs font-semibold text-[#475569] block truncate">
                     বিলের মাস
                   </label>
-                  <select
-                    id="rentMonth"
+                  <MonthSelect
+                    options={MONTHS.map((m) => `${m} ${new Date().getFullYear()}`)}
                     value={formData.rentMonth}
-                    onChange={(e) => onInputChange('rentMonth', e.target.value)}
-                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-semibold text-sm text-[#0F172A] cursor-pointer transition-colors"
-                  >
-                    {MONTHS.map((m) => {
-                      const opt = `${m} ${new Date().getFullYear()}`;
-                      return (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      );
-                    })}
-                  </select>
+                    onChange={(val) => onInputChange('rentMonth', val)}
+                  />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label htmlFor="paymentDate" className="text-xs font-semibold text-[#475569] flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.75} aria-hidden="true" />
-                    <span>পরিশোধের তারিখ</span>
+                <div className="space-y-1.5 min-w-0">
+                  <label className="text-[11px] sm:text-xs font-semibold text-[#475569] block truncate">
+                    পরিশোধের তারিখ
                   </label>
-                  <input
-                    id="paymentDate"
-                    type="date"
+                  <DateSelect
                     value={formData.paymentDate}
-                    onChange={(e) => onInputChange('paymentDate', e.target.value)}
-                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-semibold text-sm text-[#0F172A] tabular-nums transition-colors"
+                    onChange={(val) => onInputChange('paymentDate', val)}
                   />
                 </div>
               </div>
@@ -225,17 +213,17 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
             <div className="border-t border-[#E2E8F0] pt-5 space-y-4">
               <h3 className="text-sm font-bold text-[#0F172A]">বিলের বিবরণ (Bill Breakdown)</h3>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
                 {BILL_FIELDS.map((field) => {
                   const rawVal = Number(formData[field.id]) || 0;
                   return (
-                    <div key={field.id} className="space-y-1.5">
-                      <label htmlFor={field.id} className="text-xs font-semibold text-[#475569] block">
+                    <div key={field.id} className="space-y-1.5 min-w-0">
+                      <label htmlFor={field.id} className="text-[11px] sm:text-xs font-semibold text-[#475569] block truncate">
                         {field.label}
                       </label>
                       <div className="relative flex items-center">
                         <span
-                          className="absolute left-3.5 text-sm font-bold text-[#475569] pointer-events-none select-none"
+                          className="absolute left-3 sm:left-3.5 text-sm font-bold text-[#475569] pointer-events-none select-none"
                           aria-hidden="true"
                         >
                           ৳
@@ -254,7 +242,7 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
                               e.preventDefault();
                             }
                           }}
-                          className="w-full min-h-[44px] pl-8 pr-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-bold text-sm text-[#0F172A] tabular-nums placeholder:text-slate-400 transition-colors"
+                          className="w-full min-h-[44px] pl-7 sm:pl-8 pr-2.5 sm:pr-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-bold text-sm text-[#0F172A] tabular-nums placeholder:text-slate-400 transition-colors"
                         />
                       </div>
                       {field.id === 'previousDue' && autoFilledFromMonth && rawVal > 0 && (

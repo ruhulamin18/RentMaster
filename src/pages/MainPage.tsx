@@ -362,6 +362,7 @@ const MainPage: React.FC = () => {
                 result={result}
                 editingReceiptId={editingReceiptId}
                 isSubmitting={isCalculating}
+                isAdmin={isAdmin}
                 autoFilledFromMonth={autoFilledFromMonth}
                 tenants={tenants}
                 landlord={landlord}
