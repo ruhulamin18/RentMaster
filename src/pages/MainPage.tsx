@@ -197,12 +197,9 @@ const MainPage: React.FC = () => {
     setEditingReceiptId(null);
     setResult(null);
     setFormData(createInitialFormData());
-    try {
-      await logout();
-    } finally {
-      setActiveTab('search');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    setActiveTab('search');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    await logout();
   };
 
   const handleReset = () => {
