@@ -7,6 +7,7 @@ export interface LandlordInfo {
   defaultGasBill?: number;
   defaultGarbageBill?: number;
   defaultWaterBill?: number;
+  driveUploadScriptUrl?: string;
 }
 
 export interface Tenant {
@@ -17,6 +18,9 @@ export interface Tenant {
   flatNo: string;
   fixedRent?: number;
   fixedWifi?: number;
+  photoUrl?: string;
+  nidUrl?: string;
+  otherDocUrl?: string;
 }
 
 export interface BillData {

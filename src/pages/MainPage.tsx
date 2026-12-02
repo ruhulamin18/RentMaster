@@ -20,6 +20,7 @@ import { VacantFlatsView } from '../components/public/VacantFlatsView';
 import { RulesView } from '../components/public/RulesView';
 import { ContactView } from '../components/public/ContactView';
 import { TenantPortalView } from '../components/tenant/TenantPortalView';
+import { deleteFileFromDrive } from '../services/driveService';
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
 
@@ -253,6 +254,18 @@ const MainPage: React.FC = () => {
   const confirmDeleteTenant = async () => {
     if (!tenantToDelete) return;
     const id = tenantToDelete.id;
+    const docUrls = [
+      tenantToDelete.photoUrl,
+      tenantToDelete.nidUrl,
+      tenantToDelete.otherDocUrl,
+    ].filter((u): u is string => Boolean(u));
+
+    if (docUrls.length > 0) {
+      await Promise.allSettled(
+        docUrls.map((url) => deleteFileFromDrive(url, landlord.driveUploadScriptUrl))
+      );
+    }
+
     await handleDeleteTenant(id);
     if (Number(formData.tenantId) === id) handleReset();
     setTenantToDelete(null);
@@ -350,6 +363,7 @@ const MainPage: React.FC = () => {
               <TenantDirectory
                 isAdmin={isAdmin}
                 tenants={tenants}
+                driveScriptUrl={landlord.driveUploadScriptUrl}
                 onSignIn={handleSignIn}
                 onSaveTenant={handleSaveTenant}
                 onRequestDeleteTenant={setTenantToDelete}

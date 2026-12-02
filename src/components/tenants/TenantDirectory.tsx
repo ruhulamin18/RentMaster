@@ -1,5 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Camera,
+  ExternalLink,
+  FileText,
+  IdCard,
   Lock,
   MapPin,
   Pencil,
@@ -12,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { Tenant } from '../../types';
+import { GOOGLE_DRIVE_FOLDER_URL } from '../../services/driveService';
 import { formatCurrency, toBengaliDigits } from '../../utils/formatters';
 import { AdminRestrictedCard } from '../dashboard/AdminRestrictedCard';
 import { TenantFormModal } from './TenantFormModal';
@@ -19,6 +24,7 @@ import { TenantFormModal } from './TenantFormModal';
 interface TenantDirectoryProps {
   isAdmin: boolean;
   tenants: Tenant[];
+  driveScriptUrl?: string;
   onSignIn: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onSaveTenant: (tenant: Tenant) => Promise<void> | void;
   onRequestDeleteTenant: (tenant: Tenant) => void;
@@ -27,6 +33,7 @@ interface TenantDirectoryProps {
 export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
   isAdmin,
   tenants,
+  driveScriptUrl,
   onSignIn,
   onSaveTenant,
   onRequestDeleteTenant,
@@ -100,14 +107,26 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsAdding(true)}
-            className="min-h-[44px] w-full sm:w-auto bg-[#059669] hover:bg-[#047857] text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors inline-flex items-center justify-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
-          >
-            <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-            <span>নতুন ভাড়াটিয়া</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <a
+              href={GOOGLE_DRIVE_FOLDER_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] bg-white hover:bg-slate-50 text-[#0F172A] border border-[#E2E8F0] px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-colors inline-flex items-center justify-center gap-1.5"
+            >
+              <ExternalLink className="w-4 h-4 text-[#059669]" strokeWidth={1.75} aria-hidden="true" />
+              <span>Drive ফোল্ডার</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => setIsAdding(true)}
+              className="min-h-[44px] bg-[#059669] hover:bg-[#047857] text-white px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-colors inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+            >
+              <Plus className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+              <span>নতুন ভাড়াটিয়া</span>
+            </button>
+          </div>
         </div>
 
         {/* Search / Filter Bar */}
@@ -222,6 +241,39 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                           WiFi: {formatCurrency(tenant.fixedWifi)}
                         </span>
                       )}
+                      {tenant.photoUrl && (
+                        <a
+                          href={tenant.photoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 bg-emerald-50 text-[#047857] border border-emerald-200 px-2.5 py-1 rounded-lg"
+                        >
+                          <Camera className="w-3 h-3" strokeWidth={2} />
+                          <span>ছবি</span>
+                        </a>
+                      )}
+                      {tenant.nidUrl && (
+                        <a
+                          href={tenant.nidUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 bg-emerald-50 text-[#047857] border border-emerald-200 px-2.5 py-1 rounded-lg"
+                        >
+                          <IdCard className="w-3 h-3" strokeWidth={2} />
+                          <span>NID</span>
+                        </a>
+                      )}
+                      {tenant.otherDocUrl && (
+                        <a
+                          href={tenant.otherDocUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 bg-emerald-50 text-[#047857] border border-emerald-200 px-2.5 py-1 rounded-lg"
+                        >
+                          <FileText className="w-3 h-3" strokeWidth={2} />
+                          <span>অন্যান্য</span>
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -237,6 +289,7 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                     <th className="px-6 py-3.5">ভাড়াটিয়া</th>
                     <th className="px-6 py-3.5">যোগাযোগ</th>
                     <th className="px-6 py-3.5">নির্ধারিত ভাড়া ও ওয়াইফাই</th>
+                    <th className="px-6 py-3.5">ডকুমেন্টস</th>
                     <th className="px-6 py-3.5 text-right">অ্যাকশন</th>
                   </tr>
                 </thead>
@@ -286,6 +339,46 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                         </div>
                       </td>
                       <td className="px-6 py-4">
+                        <div className="flex items-center gap-1.5">
+                          {tenant.photoUrl && (
+                            <a
+                              href={tenant.photoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#047857] text-xs font-semibold transition-colors"
+                            >
+                              <Camera className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              <span>ছবি</span>
+                            </a>
+                          )}
+                          {tenant.nidUrl && (
+                            <a
+                              href={tenant.nidUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#047857] text-xs font-semibold transition-colors"
+                            >
+                              <IdCard className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              <span>NID</span>
+                            </a>
+                          )}
+                          {tenant.otherDocUrl && (
+                            <a
+                              href={tenant.otherDocUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#047857] text-xs font-semibold transition-colors"
+                            >
+                              <FileText className="w-3.5 h-3.5" strokeWidth={1.75} />
+                              <span>অন্যান্য</span>
+                            </a>
+                          )}
+                          {!tenant.photoUrl && !tenant.nidUrl && !tenant.otherDocUrl && (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
                         <div className="flex justify-end gap-1.5">
                           <button
                             type="button"
@@ -319,6 +412,7 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
       <TenantFormModal
         isOpen={Boolean(editingTenant || isAdding)}
         editingTenant={editingTenant}
+        driveScriptUrl={driveScriptUrl}
         onClose={() => {
           setEditingTenant(null);
           setIsAdding(false);

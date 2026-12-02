@@ -6,6 +6,7 @@ import {
   Building2,
   Droplets,
   Flame,
+  HardDriveUpload,
   Lock,
   LogOut,
   Map,
@@ -17,6 +18,7 @@ import {
   User,
 } from 'lucide-react';
 import { LandlordInfo } from '../types';
+import { DEFAULT_DRIVE_SCRIPT_URL } from '../services/driveService';
 import { AdminRestrictedCard } from '../components/dashboard/AdminRestrictedCard';
 import { NoticesManager } from '../components/admin/NoticesManager';
 import { VacantFlatsManager } from '../components/admin/VacantFlatsManager';
@@ -86,6 +88,7 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
       defaultGasBill: parseFloat(fd.get('defaultGasBill') as string) || 0,
       defaultGarbageBill: parseFloat(fd.get('defaultGarbageBill') as string) || 0,
       defaultWaterBill: parseFloat(fd.get('defaultWaterBill') as string) || 0,
+      driveUploadScriptUrl: ((fd.get('driveUploadScriptUrl') as string) || '').trim(),
     };
 
     if (!updated.houseName || !updated.name || !updated.mobile) {
@@ -328,6 +331,38 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
                   />
                 </div>
               </div>
+            </div>
+
+            {/* Google Drive Document Upload Setup */}
+            <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <HardDriveUpload
+                  className="w-4 h-4 text-[#059669] shrink-0 mt-0.5"
+                  strokeWidth={1.75}
+                />
+                <div>
+                  <h2 className="text-sm font-bold text-[#0F172A]">
+                    Google Drive ডকুমেন্ট আপলোড সেটআপ (ভাড়াটিয়ার ছবি ও NID)
+                  </h2>
+                  <p className="text-xs text-[#475569] mt-0.5">
+                    আপনার নির্ধারিত Google Drive ফোল্ডারে (1OMOjUakNGYMF3bcnjYyYCGW4E37OAavE) সরাসরি আপলোড করতে Apps Script Web App URL পেস্ট করে সেভ করুন।
+                  </p>
+                </div>
+              </div>
+              <input
+                id="drive-script-url"
+                name="driveUploadScriptUrl"
+                type="url"
+                value={landlord.driveUploadScriptUrl ?? DEFAULT_DRIVE_SCRIPT_URL}
+                onChange={(e) =>
+                  setLandlord((prev) => ({
+                    ...prev,
+                    driveUploadScriptUrl: e.target.value,
+                  }))
+                }
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="w-full min-h-[44px] bg-white border border-[#E2E8F0] rounded-xl px-4 py-2.5 text-xs sm:text-sm font-medium text-[#0F172A] outline-none focus:border-[#059669] placeholder:text-slate-400"
+              />
             </div>
 
             <div className="pt-2">
