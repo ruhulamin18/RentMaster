@@ -37,6 +37,7 @@ export const useAuthAndData = () => {
   const [tenants, setTenants] = useState<Tenant[]>(getStoredTenants);
   const [receipts, setReceipts] = useState<ReceiptRecord[]>([]);
   const [isLoadingReceipts, setIsLoadingReceipts] = useState(false);
+  const [isAuthReady, setIsAuthReady] = useState(false);
 
   const isAdmin = isAdminUser(user);
 
@@ -76,6 +77,7 @@ export const useAuthAndData = () => {
     initRedirectSignIn();
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (u) => {
+      setIsAuthReady(true);
       if (unsubT) {
         unsubT();
         unsubT = null;
@@ -365,6 +367,7 @@ export const useAuthAndData = () => {
   return {
     user,
     isAdmin,
+    isAuthReady,
     isSigningIn,
     authError,
     landlord,

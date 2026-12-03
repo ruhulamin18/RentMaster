@@ -102,7 +102,7 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.tenantId) {
+    if (isAdmin && !formData.tenantId) {
       setValidationError('অনুগ্রহ করে প্রথমে একজন ভাড়াটিয়া নির্বাচন করুন।');
       return;
     }
@@ -121,10 +121,12 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
         <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] tracking-tight">
-              বিলিং ডেস্ক (Billing Desk)
+              {isAdmin ? 'বিল তৈরি ও আপডেট' : 'ভাড়া ক্যালকুলেটর'}
             </h1>
             <p className="text-xs sm:text-sm text-[#475569] mt-0.5">
-              ভেরিফায়েড ডিজিটাল ভাড়ার মেমো তৈরি করুন
+              {isAdmin
+                ? 'ভাড়াটিয়া নির্বাচন করে ভেরিফায়েড ডিজিটাল ভাড়ার মেমো তৈরি ও সেভ করুন'
+                : 'আপনার মাসিক ভাড়া ও ইউটিলিটি বিলের আনুমানিক হিসাব ও প্রিন্ট প্রিভিউ দেখুন'}
             </p>
           </div>
           <button
@@ -150,19 +152,21 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
                 <span>ভাড়াটিয়া ও বিলের তথ্য</span>
               </h2>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#475569] block">
-                  ভাড়াটিয়া নির্বাচন করুন *
-                </label>
-                <TenantSelect
-                  tenants={sortedTenants}
-                  value={formData.tenantId}
-                  onChange={(val) => {
-                    setValidationError(null);
-                    onInputChange('tenantId', val);
-                  }}
-                />
-              </div>
+              {isAdmin && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#475569] block">
+                    ভাড়াটিয়া নির্বাচন করুন *
+                  </label>
+                  <TenantSelect
+                    tenants={sortedTenants}
+                    value={formData.tenantId}
+                    onChange={(val) => {
+                      setValidationError(null);
+                      onInputChange('tenantId', val);
+                    }}
+                  />
+                </div>
+              )}
 
               {/* Compact Resident Info Strip (Admin Only) */}
               {isAdmin && selectedTenant && (
@@ -377,9 +381,11 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
                 <>
                   <FileText className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                   <span>
-                    {editingReceiptId
+                    {!isAdmin
+                      ? 'আনুমানিক হিসাব দেখুন ও প্রিন্ট করুন'
+                      : editingReceiptId
                       ? 'মেমো আপডেট করুন (Update Record)'
-                      : 'মেমো তৈরি করুন (Generate Memo)'}
+                      : 'মেমো তৈরি ও সেভ করুন'}
                   </span>
                 </>
               )}

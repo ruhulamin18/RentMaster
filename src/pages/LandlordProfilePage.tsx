@@ -16,13 +16,16 @@ import {
   SlidersHorizontal,
   Trash2,
   User,
+  Wrench,
+  Zap,
 } from 'lucide-react';
-import { LandlordInfo } from '../types';
+import { ComplaintItem, LandlordInfo } from '../types';
 import { DEFAULT_DRIVE_SCRIPT_URL } from '../services/driveService';
 import { AdminRestrictedCard } from '../components/dashboard/AdminRestrictedCard';
 import { NoticesManager } from '../components/admin/NoticesManager';
 import { VacantFlatsManager } from '../components/admin/VacantFlatsManager';
 import { RulesManager } from '../components/admin/RulesManager';
+import { AdminComplaintsManager } from '../components/admin/AdminComplaintsManager';
 import { FeedbackBanner, FeedbackState } from '../components/admin/FeedbackBanner';
 
 interface LandlordProfilePageProps {
@@ -31,12 +34,13 @@ interface LandlordProfilePageProps {
   landlord: LandlordInfo;
   setLandlord: React.Dispatch<React.SetStateAction<LandlordInfo>>;
   isSavingLandlord: boolean;
+  complaints?: ComplaintItem[];
   onSignIn: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onRequestLogout: () => void;
   onSaveLandlord: (updated: LandlordInfo) => Promise<void>;
 }
 
-type ProfileSubTab = 'building' | 'notices' | 'vacant' | 'rules';
+type ProfileSubTab = 'building' | 'notices' | 'vacant' | 'rules' | 'complaints';
 
 const SUB_TABS: {
   id: ProfileSubTab;
@@ -47,6 +51,7 @@ const SUB_TABS: {
   { id: 'notices', label: 'নোটিশ ম্যানেজার', icon: Bell },
   { id: 'vacant', label: 'খালি ফ্ল্যাট', icon: Building2 },
   { id: 'rules', label: 'নিয়মাবলি', icon: ScrollText },
+  { id: 'complaints', label: 'অভিযোগ ও মেরামত', icon: Wrench },
 ];
 
 const PROFILE_FIELDS: {
@@ -68,6 +73,7 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
   landlord,
   setLandlord,
   isSavingLandlord,
+  complaints = [],
   onSignIn,
   onRequestLogout,
   onSaveLandlord,
@@ -88,6 +94,7 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
       defaultGasBill: parseFloat(fd.get('defaultGasBill') as string) || 0,
       defaultGarbageBill: parseFloat(fd.get('defaultGarbageBill') as string) || 0,
       defaultWaterBill: parseFloat(fd.get('defaultWaterBill') as string) || 0,
+      defaultElectricityRate: parseFloat(fd.get('defaultElectricityRate') as string) || 0,
       driveUploadScriptUrl: ((fd.get('driveUploadScriptUrl') as string) || '').trim(),
     };
 
@@ -254,7 +261,35 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="default-electricity-rate"
+                    className="text-xs font-semibold text-[#475569] flex items-center gap-1.5"
+                  >
+                    <Zap className="w-4 h-4 text-slate-400" strokeWidth={1.75} />
+                    <span>বিদ্যুৎ রেট / ইউনিট (৳)</span>
+                  </label>
+                  <input
+                    id="default-electricity-rate"
+                    type="number"
+                    step="any"
+                    name="defaultElectricityRate"
+                    value={
+                      landlord.defaultElectricityRate !== undefined
+                        ? landlord.defaultElectricityRate
+                        : 8
+                    }
+                    onChange={(e) =>
+                      setLandlord((prev) => ({
+                        ...prev,
+                        defaultElectricityRate: parseFloat(e.target.value) || 0,
+                      }))
+                    }
+                    placeholder="8"
+                    className="w-full min-h-[44px] bg-white border border-[#E2E8F0] rounded-xl px-4 py-2.5 text-sm font-bold text-[#0F172A] outline-none focus:border-[#059669] tabular-nums"
+                  />
+                </div>
                 <div className="space-y-1.5">
                   <label
                     htmlFor="default-gas"
@@ -393,6 +428,9 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
 
       {/* Tab 4: Building Rules Manager */}
       {subTab === 'rules' && <RulesManager />}
+
+      {/* Tab 5: Complaints Manager */}
+      {subTab === 'complaints' && <AdminComplaintsManager complaints={complaints} />}
     </div>
   );
 };

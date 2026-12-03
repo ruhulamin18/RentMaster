@@ -4,15 +4,21 @@ import { ArrowRight, Bell } from 'lucide-react';
 import {
   BillData,
   CalculationResult,
+  ComplaintItem,
   ReceiptRecord,
   Tab,
   Tenant,
   TenantSession,
   TenantUpdateRequest,
+  UserRole,
+  VacantFlatItem,
 } from '../types';
 import {
   approveTenantUpdateRequest,
+  fetchAllVacantFlats,
   rejectTenantUpdateRequest,
+  saveTenantDocsToCloud,
+  subscribeAllComplaints,
   subscribeTenantUpdateRequests,
 } from '../services/publicService';
 import { MONTHS } from '../utils/constants';
@@ -33,7 +39,11 @@ import { NoticesView } from '../components/public/NoticesView';
 import { VacantFlatsView } from '../components/public/VacantFlatsView';
 import { RulesView } from '../components/public/RulesView';
 import { ContactView } from '../components/public/ContactView';
-import { TenantPortalView } from '../components/tenant/TenantPortalView';
+import { TenantPortalView, TenantPortalSection } from '../components/tenant/TenantPortalView';
+import { AdminDashboard } from '../components/admin/AdminDashboard';
+import { AdminComplaintsManager } from '../components/admin/AdminComplaintsManager';
+import { VacantFlatsManager } from '../components/admin/VacantFlatsManager';
+import { NoticesManager } from '../components/admin/NoticesManager';
 import { deleteFileFromDrive } from '../services/driveService';
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
@@ -45,20 +55,43 @@ const TAB_TO_PATH: Record<Tab, string> = {
   vacant: '/vacant',
   rules: '/rules',
   contact: '/contact',
-  'tenant-portal': '/tenant-portal',
+  'tenant-portal': '/my-bills',
+  'tenant-receipts': '/my-receipts',
+  'tenant-complaints': '/complaints',
+  'tenant-profile': '/profile',
+  'admin-dashboard': '/dashboard',
+  'admin-vacant': '/manage-flats',
+  'admin-notices-complaints': '/notices-complaints',
   history: '/history',
   tenants: '/tenants',
-  landlord: '/landlord',
+  landlord: '/settings',
 };
 
 const getTabFromPath = (pathname: string): Tab => {
   const clean = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   if (clean === '/notice' || clean === '/notices') return 'notices';
+  if (clean === '/tenant-portal' || clean === '/login') return 'tenant-portal';
+  if (clean === '/landlord') return 'landlord';
   const entry = (Object.entries(TAB_TO_PATH) as [Tab, string][]).find(
     ([, path]) => path === clean
   );
   return entry ? entry[0] : 'search';
 };
+
+const ADMIN_ONLY_TABS: Tab[] = [
+  'admin-dashboard',
+  'history',
+  'tenants',
+  'admin-vacant',
+  'admin-notices-complaints',
+  'landlord',
+];
+
+const TENANT_ONLY_TABS: Tab[] = [
+  'tenant-receipts',
+  'tenant-complaints',
+  'tenant-profile',
+];
 
 const getStoredTenantSession = (): TenantSession | null => {
   try {
@@ -121,12 +154,19 @@ const MainPage: React.FC = () => {
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptRecord | null>(null);
   const [tenantSession, setTenantSession] = useState<TenantSession | null>(getStoredTenantSession);
   const [updateRequests, setUpdateRequests] = useState<TenantUpdateRequest[]>([]);
+  const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
+  const [vacantFlats, setVacantFlats] = useState<VacantFlatItem[]>([]);
   const [showPendingRequestsPopup, setShowPendingRequestsPopup] = useState(false);
   const hasShownRequestsPopupRef = useRef(false);
 
   const pendingUpdateRequests = useMemo(
     () => updateRequests.filter((r) => r.status === 'pending'),
     [updateRequests]
+  );
+
+  const pendingComplaintsCount = useMemo(
+    () => complaints.filter((c) => c.status !== 'resolved').length,
+    [complaints]
   );
 
   const [formData, setFormData] = useState<BillData>(createInitialFormData);
@@ -137,6 +177,7 @@ const MainPage: React.FC = () => {
   const {
     user,
     isAdmin,
+    isAuthReady,
     isSigningIn,
     authError,
     landlord,
@@ -156,24 +197,46 @@ const MainPage: React.FC = () => {
 
   const search = useReceiptSearch();
 
-  // Auth state guard: redirect to public Home ('search') if user is null on an admin-only tab
+  const userRole: UserRole = isAdmin && user ? 'admin' : tenantSession ? 'tenant' : 'public';
+
+  // Route protection: redirect unauthorized visitors to Login ('tenant-portal')
   useEffect(() => {
-    if (!user && (activeTab === 'landlord' || activeTab === 'tenants' || activeTab === 'history')) {
-      setActiveTab('search');
+    if (!isAuthReady) return;
+    if (userRole !== 'admin' && ADMIN_ONLY_TABS.includes(activeTab)) {
+      setActiveTab('tenant-portal');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (userRole === 'public' && TENANT_ONLY_TABS.includes(activeTab)) {
+      setActiveTab('tenant-portal');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [user, activeTab]);
+  }, [isAuthReady, userRole, activeTab]);
+
+  // Redirect Admin to Dashboard upon sign-in if on home/login
+  useEffect(() => {
+    if (userRole === 'admin' && (activeTab === 'search' || activeTab === 'tenant-portal')) {
+      setActiveTab('admin-dashboard');
+    }
+  }, [userRole]);
 
   useEffect(() => {
-    if (!isAdmin || !user?.uid) {
+    if (userRole !== 'admin' || !user?.uid) {
       setUpdateRequests([]);
+      setComplaints([]);
+      setVacantFlats([]);
       setShowPendingRequestsPopup(false);
       hasShownRequestsPopupRef.current = false;
       return;
     }
-    const unsubscribe = subscribeTenantUpdateRequests(user.uid, setUpdateRequests);
-    return () => unsubscribe();
-  }, [isAdmin, user?.uid]);
+    const unsubReqs = subscribeTenantUpdateRequests(user.uid, setUpdateRequests);
+    const unsubComplaints = subscribeAllComplaints(setComplaints);
+    fetchAllVacantFlats().then(setVacantFlats).catch(() => setVacantFlats([]));
+    return () => {
+      unsubReqs();
+      unsubComplaints();
+    };
+  }, [userRole, user?.uid]);
 
   useEffect(() => {
     if (
@@ -277,7 +340,7 @@ const MainPage: React.FC = () => {
 
   const handleCalculateSubmit = async (e: React.FormEvent, liveTotalBill: number) => {
     e.preventDefault();
-    if (!formData.tenantId) {
+    if (isAdmin && !formData.tenantId) {
       alert('Please select a tenant first!');
       return;
     }
@@ -285,12 +348,15 @@ const MainPage: React.FC = () => {
     const paid = Number(formData.paidAmount) || 0;
     const total = liveTotalBill;
     const due = total - paid;
-    const selectedTenantObj = tenants.find((t) => Number(t.id) === Number(formData.tenantId));
+    const selectedTenantObj = isAdmin
+      ? tenants.find((t) => Number(t.id) === Number(formData.tenantId))
+      : undefined;
 
     const finalData = {
       ...formData,
-      flatNo: formData.flatNo || selectedTenantObj?.flatNo || '',
-      tenantPhone: selectedTenantObj?.phone || '',
+      tenantName: isAdmin ? formData.tenantName : 'আনুমানিক হিসাব (Estimate)',
+      flatNo: isAdmin ? formData.flatNo || selectedTenantObj?.flatNo || '' : 'ESTIMATE',
+      tenantPhone: isAdmin ? selectedTenantObj?.phone || '' : '',
       houseRent: Number(formData.houseRent) || 0,
       gasBill: Number(formData.gasBill) || 0,
       electricityBill: Number(formData.electricityBill) || 0,
@@ -361,8 +427,17 @@ const MainPage: React.FC = () => {
     setReceiptToDelete(null);
   };
 
+  const tenantActiveSection: TenantPortalSection =
+    activeTab === 'tenant-receipts'
+      ? 'receipts'
+      : activeTab === 'tenant-complaints'
+      ? 'complaints'
+      : activeTab === 'tenant-profile'
+      ? 'profile'
+      : 'bills';
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -372,15 +447,20 @@ const MainPage: React.FC = () => {
         isSigningIn={isSigningIn}
         tenantSession={tenantSession}
         pendingRequestCount={isAdmin ? pendingUpdateRequests.length : 0}
+        pendingComplaintCount={isAdmin ? pendingComplaintsCount : 0}
         onSignIn={handleSignIn}
         onRequestLogout={() => setShowLogoutConfirm(true)}
         onTenantLogout={() => {
           localStorage.removeItem(TENANT_SESSION_KEY);
           setTenantSession(null);
+          if (TENANT_ONLY_TABS.includes(activeTab)) {
+            setActiveTab('tenant-portal');
+          }
         }}
       />
 
-      <main className="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
+      <div className="flex-1 min-w-0 flex flex-col">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
         {authError && !isAdmin && (
           <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 shadow-sm">
             {authError}
@@ -399,6 +479,28 @@ const MainPage: React.FC = () => {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
           >
+            {activeTab === 'admin-dashboard' && isAdmin && (
+              <AdminDashboard
+                landlord={landlord}
+                tenants={tenants}
+                receipts={receipts}
+                vacantFlats={vacantFlats}
+                complaints={complaints}
+                pendingRequests={pendingUpdateRequests}
+                onNavigate={setActiveTab}
+                onViewReceipt={setViewingReceipt}
+              />
+            )}
+
+            {activeTab === 'admin-vacant' && isAdmin && <VacantFlatsManager />}
+
+            {activeTab === 'admin-notices-complaints' && isAdmin && (
+              <div className="space-y-6">
+                <NoticesManager />
+                <AdminComplaintsManager complaints={complaints} />
+              </div>
+            )}
+
             {activeTab === 'search' && (
               <SearchPage
                 searchQuery={search.searchQuery}
@@ -423,6 +525,7 @@ const MainPage: React.FC = () => {
                 landlord={landlord}
                 setLandlord={setLandlord}
                 isSavingLandlord={isSavingLandlord}
+                complaints={complaints}
                 onSignIn={handleSignIn}
                 onRequestLogout={() => setShowLogoutConfirm(true)}
                 onSaveLandlord={handleUpdateLandlord}
@@ -477,7 +580,16 @@ const MainPage: React.FC = () => {
                   await rejectTenantUpdateRequest(requestId);
                 }}
                 onSignIn={handleSignIn}
-                onSaveTenant={handleSaveTenant}
+                onSaveTenant={async (updatedTenant) => {
+                  await handleSaveTenant(updatedTenant);
+                  if (user?.uid && updatedTenant.flatNo) {
+                    await saveTenantDocsToCloud(user.uid, updatedTenant.flatNo, {
+                      photoUrl: updatedTenant.photoUrl || '',
+                      nidUrl: updatedTenant.nidUrl || '',
+                      otherDocUrl: updatedTenant.otherDocUrl || '',
+                    });
+                  }
+                }}
                 onRequestDeleteTenant={setTenantToDelete}
               />
             )}
@@ -508,9 +620,14 @@ const MainPage: React.FC = () => {
 
             {activeTab === 'contact' && <ContactView landlord={landlord} />}
 
-            {activeTab === 'tenant-portal' && (
+            {(activeTab === 'tenant-portal' ||
+              activeTab === 'tenant-receipts' ||
+              activeTab === 'tenant-complaints' ||
+              activeTab === 'tenant-profile') && (
               <TenantPortalView
                 session={tenantSession}
+                activeSection={tenantActiveSection}
+                onNavigateTab={setActiveTab}
                 onLoginSuccess={(nextSession) => {
                   localStorage.setItem(TENANT_SESSION_KEY, JSON.stringify(nextSession));
                   setTenantSession(nextSession);
@@ -665,9 +782,10 @@ const MainPage: React.FC = () => {
           onConfirm={handleAdminLogout}
           onCancel={() => setShowLogoutConfirm(false)}
         />
-      </main>
+        </main>
 
-      <Footer landlord={landlord} onNavigate={setActiveTab} />
+        <Footer landlord={landlord} onNavigate={setActiveTab} />
+      </div>
     </div>
   );
 };

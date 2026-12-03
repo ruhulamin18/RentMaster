@@ -17,6 +17,7 @@ import {
 import { db } from './firebase';
 import {
   BuildingRuleItem,
+  ComplaintItem,
   LandlordInfo,
   NoticeItem,
   ReceiptRecord,
@@ -357,6 +358,61 @@ export const subscribeTenantReceiptsLive = (
   );
 };
 
+export const getTenantDocsDocId = (ownerId: string, flatNo: string): string =>
+  `${ownerId}_${normalizeStr(flatNo.trim())}`;
+
+export const saveTenantDocsToCloud = async (
+  ownerId: string,
+  flatNo: string,
+  docs: { photoUrl?: string; nidUrl?: string; otherDocUrl?: string }
+): Promise<boolean> => {
+  if (!ownerId || !flatNo) return false;
+  try {
+    const docId = getTenantDocsDocId(ownerId, flatNo);
+    const payload: Record<string, any> = {
+      ownerId,
+      flatNo: flatNo.trim(),
+      updatedAt: serverTimestamp(),
+    };
+    if (docs.photoUrl !== undefined) payload.photoUrl = docs.photoUrl;
+    if (docs.nidUrl !== undefined) payload.nidUrl = docs.nidUrl;
+    if (docs.otherDocUrl !== undefined) payload.otherDocUrl = docs.otherDocUrl;
+
+    await setDoc(doc(db, 'tenant_docs', docId), payload, { merge: true });
+    return true;
+  } catch (error) {
+    console.warn('saveTenantDocsToCloud failed:', error);
+    return false;
+  }
+};
+
+export const subscribeTenantDocsLive = (
+  ownerId: string,
+  flatNo: string,
+  callback: (docs: { photoUrl: string; nidUrl: string; otherDocUrl: string } | null) => void
+) => {
+  if (!ownerId || !flatNo) return () => {};
+  const docId = getTenantDocsDocId(ownerId, flatNo);
+  return onSnapshot(
+    doc(db, 'tenant_docs', docId),
+    (snap) => {
+      if (!snap.exists()) {
+        callback(null);
+        return;
+      }
+      const data = snap.data();
+      callback({
+        photoUrl: data.photoUrl || '',
+        nidUrl: data.nidUrl || '',
+        otherDocUrl: data.otherDocUrl || '',
+      });
+    },
+    (error) => {
+      console.warn('subscribeTenantDocsLive error:', error);
+    }
+  );
+};
+
 export const submitTenantUpdateRequest = async (params: {
   ownerId: string;
   tenantId?: number | string;
@@ -533,7 +589,16 @@ export const approveTenantUpdateRequest = async (
     );
   }
 
-  // 3. Mark request as approved
+  // 3. Sync docs to tenant_docs if included
+  if (request.flatNo && (request.photoUrl || request.nidUrl || request.otherDocUrl)) {
+    await saveTenantDocsToCloud(ownerId, request.flatNo, {
+      ...(request.photoUrl ? { photoUrl: request.photoUrl } : {}),
+      ...(request.nidUrl ? { nidUrl: request.nidUrl } : {}),
+      ...(request.otherDocUrl ? { otherDocUrl: request.otherDocUrl } : {}),
+    });
+  }
+
+  // 4. Mark request as approved
   await updateDoc(doc(db, 'tenant_update_requests', request.id), {
     status: 'approved',
     updatedAt: serverTimestamp(),
@@ -543,6 +608,79 @@ export const approveTenantUpdateRequest = async (
 export const rejectTenantUpdateRequest = async (requestId: string): Promise<void> => {
   await updateDoc(doc(db, 'tenant_update_requests', requestId), {
     status: 'rejected',
+    updatedAt: serverTimestamp(),
+  });
+};
+
+// Tenant Complaints & Maintenance CRUD
+export const createComplaint = async (
+  data: Omit<ComplaintItem, 'id' | 'status' | 'createdAt' | 'updatedAt'>
+): Promise<string> => {
+  const ref = await addDoc(collection(db, 'complaints'), {
+    ...data,
+    status: 'pending',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return ref.id;
+};
+
+export const subscribeTenantComplaints = (
+  flatNo: string,
+  callback: (complaints: ComplaintItem[]) => void
+) => {
+  if (!flatNo) {
+    callback([]);
+    return () => {};
+  }
+  const q = query(collection(db, 'complaints'), where('flatNo', '==', flatNo));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ComplaintItem, 'id'>),
+        }))
+        .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+      callback(items);
+    },
+    (error) => {
+      console.warn('Could not subscribe to tenant complaints:', error);
+      callback([]);
+    }
+  );
+};
+
+export const subscribeAllComplaints = (
+  callback: (complaints: ComplaintItem[]) => void
+) => {
+  return onSnapshot(
+    collection(db, 'complaints'),
+    (snap) => {
+      const items = snap.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<ComplaintItem, 'id'>),
+        }))
+        .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+      callback(items);
+    },
+    (error) => {
+      console.warn('Could not subscribe to all complaints:', error);
+      callback([]);
+    }
+  );
+};
+
+export const updateComplaintStatus = async (
+  id: string,
+  status: ComplaintItem['status'],
+  adminNote?: string
+): Promise<void> => {
+  await updateDoc(doc(db, 'complaints', id), {
+    status,
+    ...(adminNote !== undefined ? { adminNote } : {}),
     updatedAt: serverTimestamp(),
   });
 };

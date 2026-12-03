@@ -8,12 +8,18 @@ import {
   ChevronDown,
   History,
   Home,
+  LayoutDashboard,
+  LogIn,
   LogOut,
   Menu,
   Phone,
+  Receipt,
   ScrollText,
+  Settings,
   User,
   Users,
+  Wallet,
+  Wrench,
   X,
 } from 'lucide-react';
 import { LandlordInfo, Tab, TenantSession } from '../../types';
@@ -29,6 +35,7 @@ interface HeaderProps {
   isSigningIn: boolean;
   tenantSession?: TenantSession | null;
   pendingRequestCount?: number;
+  pendingComplaintCount?: number;
   onSignIn: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onRequestLogout: () => void;
   onTenantLogout?: () => void;
@@ -50,16 +57,9 @@ const NAV_ITEMS: {
   },
   {
     id: 'calculator',
-    label: 'বিল তৈরি',
-    mobileLabel: 'বিল তৈরি',
+    label: 'ভাড়া ক্যালকুলেটর',
+    mobileLabel: 'ভাড়া ক্যালকুলেটর',
     icon: Calculator,
-    requiresAdmin: false,
-  },
-  {
-    id: 'notices',
-    label: 'নোটিশ',
-    mobileLabel: 'নোটিশ',
-    icon: Bell,
     requiresAdmin: false,
   },
   {
@@ -67,6 +67,13 @@ const NAV_ITEMS: {
     label: 'খালি ফ্ল্যাট',
     mobileLabel: 'খালি ফ্ল্যাট',
     icon: Building2,
+    requiresAdmin: false,
+  },
+  {
+    id: 'notices',
+    label: 'নোটিশ',
+    mobileLabel: 'নোটিশ',
+    icon: Bell,
     requiresAdmin: false,
   },
   {
@@ -83,27 +90,30 @@ const NAV_ITEMS: {
     icon: Phone,
     requiresAdmin: false,
   },
-  {
-    id: 'history',
-    label: 'রশিদসমূহ',
-    mobileLabel: 'রশিদসমূহ',
-    icon: History,
-    requiresAdmin: true,
-  },
-  {
-    id: 'tenants',
-    label: 'ভাড়াটিয়া',
-    mobileLabel: 'ভাড়াটিয়া',
-    icon: Users,
-    requiresAdmin: true,
-  },
-  {
-    id: 'landlord',
-    label: 'সেটিংস',
-    mobileLabel: 'সেটিংস',
-    icon: User,
-    requiresAdmin: true,
-  },
+];
+
+const ADMIN_NAV_ITEMS: {
+  id: Tab;
+  label: string;
+  mobileLabel: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}[] = [
+  { id: 'admin-dashboard', label: 'ড্যাশবোর্ড', mobileLabel: 'ড্যাশবোর্ড', icon: LayoutDashboard },
+  { id: 'calculator', label: 'বিল তৈরি ও আপডেট', mobileLabel: 'বিল তৈরি ও আপডেট', icon: Calculator },
+  { id: 'history', label: 'রশিদসমূহ', mobileLabel: 'রশিদসমূহ', icon: History },
+  { id: 'tenants', label: 'ভাড়াটিয়া', mobileLabel: 'ভাড়াটিয়া', icon: Users },
+  { id: 'landlord', label: 'সেটিংস', mobileLabel: 'সেটিংস', icon: Settings },
+];
+
+const TENANT_PERSONAL_ITEMS: {
+  id: Tab;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}[] = [
+  { id: 'tenant-portal', label: 'আমার বিল', icon: Wallet },
+  { id: 'tenant-receipts', label: 'রশিদসমূহ', icon: Receipt },
+  { id: 'tenant-complaints', label: 'অভিযোগ / মেরামত', icon: Wrench },
+  { id: 'tenant-profile', label: 'প্রোফাইল', icon: User },
 ];
 
 export const Header: React.FC<HeaderProps> = ({
@@ -115,28 +125,37 @@ export const Header: React.FC<HeaderProps> = ({
   isSigningIn,
   tenantSession,
   pendingRequestCount = 0,
+  pendingComplaintCount = 0,
   onSignIn,
   onRequestLogout,
   onTenantLogout,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isTenantMenuOpen, setIsTenantMenuOpen] = useState(false);
+  const [isLoginMenuOpen, setIsLoginMenuOpen] = useState(false);
   const [tenantPhotoError, setTenantPhotoError] = useState(false);
   const tenantMenuRef = useRef<HTMLDivElement>(null);
+  const loginMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setTenantPhotoError(false);
   }, [tenantSession?.photoUrl]);
 
   useEffect(() => {
-    if (!isTenantMenuOpen) return;
+    if (!isTenantMenuOpen && !isLoginMenuOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (tenantMenuRef.current && !tenantMenuRef.current.contains(event.target as Node)) {
         setIsTenantMenuOpen(false);
       }
+      if (loginMenuRef.current && !loginMenuRef.current.contains(event.target as Node)) {
+        setIsLoginMenuOpen(false);
+      }
     };
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsTenantMenuOpen(false);
+      if (event.key === 'Escape') {
+        setIsTenantMenuOpen(false);
+        setIsLoginMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEscape);
@@ -144,12 +163,13 @@ export const Header: React.FC<HeaderProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [isTenantMenuOpen]);
+  }, [isTenantMenuOpen, isLoginMenuOpen]);
 
-  const handleTenantPortalClick = () => {
-    setActiveTab('tenant-portal');
+  const handleTenantTabClick = (tab: Tab = 'tenant-portal') => {
+    setActiveTab(tab);
     setIsMenuOpen(false);
     setIsTenantMenuOpen(false);
+    setIsLoginMenuOpen(false);
   };
 
   const tenantInitials = (tenantSession?.tenantName || 'T')
@@ -162,9 +182,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const displayName = user?.displayName?.split(' ')[0] || 'Admin';
   const isAuthenticatedAdmin = Boolean(isAdmin && user);
-  const visibleNavItems = NAV_ITEMS.filter(
-    (item) => !item.requiresAdmin || isAuthenticatedAdmin
-  );
+  const visibleNavItems = isAuthenticatedAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
 
   return (
     <header className="no-print sticky top-0 z-40 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200">
@@ -220,6 +238,14 @@ export const Header: React.FC<HeaderProps> = ({
                     title={`${toBengaliDigits(pendingRequestCount)} টি অপেক্ষমাণ রিকোয়েস্ট`}
                   >
                     {toBengaliDigits(pendingRequestCount)}
+                  </span>
+                )}
+                {item.id === 'landlord' && pendingComplaintCount > 0 && (
+                  <span
+                    className="ml-0.5 px-1.5 min-w-[18px] h-[18px] rounded-full bg-amber-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums leading-none"
+                    title={`${toBengaliDigits(pendingComplaintCount)} টি অমীমাংসিত অভিযোগ`}
+                  >
+                    {toBengaliDigits(pendingComplaintCount)}
                   </span>
                 )}
               </button>
@@ -320,15 +346,28 @@ export const Header: React.FC<HeaderProps> = ({
                         </div>
 
                         <div className="p-1">
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={handleTenantPortalClick}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors text-left"
-                          >
-                            <Building2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                            <span>আমার পোর্টাল</span>
-                          </button>
+                          {TENANT_PERSONAL_ITEMS.map((item) => {
+                            const Icon = item.icon;
+                            const isActive = activeTab === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                role="menuitem"
+                                onClick={() => handleTenantTabClick(item.id)}
+                                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors text-left ${
+                                  isActive
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-700'
+                                }`}
+                              >
+                                <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+                                <span>{item.label}</span>
+                              </button>
+                            );
+                          })}
+
+                          <div className="my-1 border-t border-slate-100" />
 
                           <button
                             type="button"
@@ -337,7 +376,7 @@ export const Header: React.FC<HeaderProps> = ({
                               setIsTenantMenuOpen(false);
                               onTenantLogout?.();
                             }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors text-left mt-0.5"
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors text-left"
                           >
                             <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.75} />
                             <span>লগআউট</span>
@@ -348,22 +387,61 @@ export const Header: React.FC<HeaderProps> = ({
                   </AnimatePresence>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleTenantPortalClick}
-                  className="min-h-[40px] px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-50 hover:border-slate-300 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
-                >
-                  ভাড়াটিয়া লগইন
-                </button>
+                <div className="relative" ref={loginMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsLoginMenuOpen((prev) => !prev)}
+                    aria-expanded={isLoginMenuOpen}
+                    aria-haspopup="menu"
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs xl:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 cursor-pointer"
+                  >
+                    <LogIn className="w-4 h-4 shrink-0" strokeWidth={1.85} />
+                    <span>লগইন</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                        isLoginMenuOpen ? 'rotate-180' : ''
+                      }`}
+                      strokeWidth={2}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {isLoginMenuOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                        transition={{ duration: 0.15 }}
+                        role="menu"
+                        className="absolute right-0 mt-2 w-52 rounded-xl bg-white border border-slate-200 shadow-lg p-1.5 z-50 space-y-1"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleTenantTabClick('tenant-portal')}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors text-left cursor-pointer"
+                        >
+                          <Building2 className="w-4 h-4 shrink-0 text-emerald-600" strokeWidth={1.75} />
+                          <span>ভাড়াটিয়া লগইন</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={isSigningIn}
+                          onClick={(e) => {
+                            setIsLoginMenuOpen(false);
+                            onSignIn(e);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors text-left disabled:opacity-60 cursor-pointer"
+                        >
+                          <User className="w-4 h-4 shrink-0 text-emerald-600" strokeWidth={1.75} />
+                          <span>{isSigningIn ? 'অপেক্ষা করুন...' : 'অ্যাডমিন লগইন'}</span>
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               )}
-              <button
-                type="button"
-                onClick={onSignIn}
-                disabled={isSigningIn}
-                className="min-h-[40px] px-3 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
-              >
-                {isSigningIn ? 'অপেক্ষা করুন...' : 'অ্যাডমিন লগইন'}
-              </button>
             </div>
           )}
 
@@ -469,43 +547,44 @@ export const Header: React.FC<HeaderProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={handleTenantPortalClick}
-                      className="min-h-[44px] bg-emerald-50 border border-emerald-200 text-[#047857] py-2 px-3 rounded-lg font-semibold text-xs transition-colors"
-                    >
-                      আমার পোর্টাল
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        onTenantLogout?.();
-                      }}
-                      className="min-h-[44px] bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 py-2 px-3 rounded-lg font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
-                      <span>লগআউট</span>
-                    </button>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {TENANT_PERSONAL_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleTenantTabClick(item.id)}
+                          className={`min-h-[42px] px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                            isActive
+                              ? 'bg-emerald-50 border-emerald-200 text-[#047857]'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={1.75} />
+                          <span className="truncate">{item.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                   <button
                     type="button"
-                    onClick={(e) => {
-                      onSignIn(e);
+                    onClick={() => {
                       setIsMenuOpen(false);
+                      onTenantLogout?.();
                     }}
-                    disabled={isSigningIn}
-                    className="w-full min-h-[40px] bg-[#059669] hover:bg-[#047857] text-white py-2 px-3 rounded-lg font-semibold text-xs transition-colors disabled:opacity-60"
+                    className="w-full min-h-[42px] bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 py-2 px-3 rounded-lg font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
                   >
-                    {isSigningIn ? 'অপেক্ষা করুন...' : 'অ্যাডমিন লগইন'}
+                    <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>লগআউট</span>
                   </button>
                 </div>
               ) : (
                 <div className="pt-2 sm:hidden border-t border-slate-200 grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={handleTenantPortalClick}
+                    onClick={() => handleTenantTabClick('tenant-portal')}
                     className="min-h-[44px] bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 py-2 px-3 rounded-lg font-medium text-xs transition-colors"
                   >
                     ভাড়াটিয়া লগইন

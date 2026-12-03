@@ -1,3 +1,5 @@
+export type UserRole = 'public' | 'tenant' | 'admin';
+
 export interface LandlordInfo {
   houseName: string;
   houseNo: string;
@@ -7,6 +9,7 @@ export interface LandlordInfo {
   defaultGasBill?: number;
   defaultGarbageBill?: number;
   defaultWaterBill?: number;
+  defaultElectricityRate?: number;
   driveUploadScriptUrl?: string;
 }
 
@@ -127,6 +130,21 @@ export interface TenantUpdateRequest {
   updatedAt?: any;
 }
 
+export interface ComplaintItem {
+  id: string;
+  ownerId: string;
+  flatNo: string;
+  tenantName: string;
+  mobile: string;
+  title: string;
+  description: string;
+  category: string;
+  status: 'pending' | 'in_progress' | 'resolved';
+  adminNote?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
 export type Tab =
   | 'search'
   | 'calculator'
@@ -135,6 +153,12 @@ export type Tab =
   | 'rules'
   | 'contact'
   | 'tenant-portal'
+  | 'tenant-receipts'
+  | 'tenant-complaints'
+  | 'tenant-profile'
+  | 'admin-dashboard'
+  | 'admin-vacant'
+  | 'admin-notices-complaints'
   | 'history'
   | 'tenants'
   | 'landlord';

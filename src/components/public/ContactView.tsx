@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, MapPin, MessageCircle, Phone, User } from 'lucide-react';
+import { Building2, CheckCircle2, MapPin, MessageCircle, Phone, Send, User } from 'lucide-react';
 import { LandlordInfo } from '../../types';
 import { subscribePublicBuildingProfile } from '../../services/publicService';
 import { cleanPhoneNumber, formatWhatsAppUrl } from '../../utils/formatters';
@@ -18,6 +18,10 @@ const DEFAULT_PUBLIC_PROFILE: LandlordInfo = {
 
 export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
   const [liveProfile, setLiveProfile] = useState<Partial<LandlordInfo> | null>(null);
+  const [inquiryName, setInquiryName] = useState('');
+  const [inquiryPhone, setInquiryPhone] = useState('');
+  const [inquiryMessage, setInquiryMessage] = useState('');
+  const [inquirySent, setInquirySent] = useState(false);
 
   useEffect(() => {
     const unsubscribe = subscribePublicBuildingProfile((data) => {
@@ -140,6 +144,83 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
             </a>
           </div>
         </div>
+      </div>
+
+      {/* Inquiry Form */}
+      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
+        <div>
+          <h2 className="text-base font-bold text-[#0F172A]">অনুসন্ধান / মেসেজ পাঠান</h2>
+          <p className="text-xs text-[#475569] mt-0.5">
+            খালি ফ্ল্যাট বা ভাড়া সংক্রান্ত যেকোনো প্রশ্ন থাকলে আপনার তথ্য দিয়ে বার্তা পাঠান।
+          </p>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!inquiryName.trim() || !inquiryPhone.trim() || !inquiryMessage.trim()) return;
+            const text = encodeURIComponent(
+              `নাম: ${inquiryName.trim()}\nমোবাইল: ${inquiryPhone.trim()}\nবার্তা: ${inquiryMessage.trim()}`
+            );
+            window.open(`https://wa.me/88${cleanMobile}?text=${text}`, '_blank', 'noopener,noreferrer');
+            setInquirySent(true);
+            setInquiryName('');
+            setInquiryPhone('');
+            setInquiryMessage('');
+          }}
+          className="space-y-3"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              placeholder="আপনার নাম *"
+              value={inquiryName}
+              onChange={(e) => {
+                setInquirySent(false);
+                setInquiryName(e.target.value);
+              }}
+              required
+              className="w-full h-11 px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] outline-none text-sm font-medium text-[#0F172A]"
+            />
+            <input
+              type="tel"
+              placeholder="মোবাইল নম্বর *"
+              value={inquiryPhone}
+              onChange={(e) => {
+                setInquirySent(false);
+                setInquiryPhone(e.target.value);
+              }}
+              required
+              className="w-full h-11 px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] outline-none text-sm font-medium text-[#0F172A]"
+            />
+          </div>
+          <textarea
+            rows={3}
+            placeholder="আপনার বার্তা বা কোন ফ্ল্যাট সম্পর্কে জানতে চান তা লিখুন *"
+            value={inquiryMessage}
+            onChange={(e) => {
+              setInquirySent(false);
+              setInquiryMessage(e.target.value);
+            }}
+            required
+            className="w-full p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] outline-none text-sm font-medium text-[#0F172A] resize-none"
+          />
+
+          {inquirySent && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>আপনার বার্তাটি WhatsApp-এর মাধ্যমে পাঠানোর জন্য প্রস্তুত হয়েছে।</span>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <Send className="w-4 h-4" strokeWidth={1.75} />
+            <span>বার্তা পাঠান</span>
+          </button>
+        </form>
       </div>
     </section>
   );
