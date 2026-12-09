@@ -242,9 +242,9 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => setActiveTab(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`px-2.5 xl:px-3 py-2 rounded-lg text-xs xl:text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 ${
+                className={`navigation-link px-2.5 xl:px-3 py-2 rounded-lg text-xs xl:text-sm font-medium transition-colors flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 ${
                   isActive
-                    ? 'bg-emerald-50 text-emerald-700 font-semibold'
+                    ? 'navigation-active bg-emerald-50 border border-emerald-200/80 text-emerald-700 font-semibold'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                 }`}
               >
@@ -496,10 +496,10 @@ export const Header: React.FC<HeaderProps> = ({
                         setIsMenuOpen(false);
                       }}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`min-h-[44px] flex items-center gap-3 p-2.5 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+                      className={`navigation-link min-h-[44px] flex items-center gap-3 p-2.5 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
                         isActive
-                          ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                          : 'bg-white hover:bg-slate-50 text-slate-700'
+                          ? 'navigation-active bg-emerald-50 border border-emerald-200/80 text-emerald-700 font-semibold'
+                          : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
                       }`}
                     >
                       <IconComponent className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />

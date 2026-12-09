@@ -180,10 +180,10 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSubTabChange(tab.id)}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] ${
+                className={`navigation-link min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] ${
                   isActive
-                    ? 'bg-[#059669] text-white'
-                    : 'bg-slate-50 text-[#475569] hover:text-[#0F172A] hover:bg-slate-100 border border-[#E2E8F0]'
+                    ? 'navigation-active bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                    : 'bg-slate-50 text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 border border-[#E2E8F0]'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />

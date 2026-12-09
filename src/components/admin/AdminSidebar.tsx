@@ -74,9 +74,9 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             type="button"
             onClick={() => handleSelect(item.id)}
             aria-current={isActive ? 'page' : undefined}
-            className={`w-full min-h-[42px] px-3 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+            className={`navigation-link w-full min-h-[42px] px-3 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
               isActive
-                ? 'bg-emerald-50 text-[#047857] border border-emerald-200/80'
+                ? 'navigation-active bg-emerald-50 text-emerald-700 border border-emerald-200/80'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
             }`}
           >
