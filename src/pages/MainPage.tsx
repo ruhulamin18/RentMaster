@@ -48,6 +48,7 @@ import { AdminComplaintsManager } from '../components/admin/AdminComplaintsManag
 import { VacantFlatsManager } from '../components/admin/VacantFlatsManager';
 import { NoticesManager } from '../components/admin/NoticesManager';
 import { deleteFileFromDrive, normalizeDriveFileUrls } from '../services/driveService';
+import { logoutTenantSession, validateTenantSession } from '../services/tenantAuth';
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
 const THEME_STORAGE_KEY = 'rentmaster_theme';
@@ -178,10 +179,27 @@ const getStoredTenantSession = (): TenantSession | null => {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as TenantSession;
     if (parsed && parsed.flatNo && parsed.mobile) return parsed;
+    localStorage.removeItem(TENANT_SESSION_KEY);
   } catch (e) {
     console.error('Failed to read tenant session:', e);
   }
   return null;
+};
+
+const storeTenantSession = (session: TenantSession): void => {
+  try {
+    localStorage.setItem(TENANT_SESSION_KEY, JSON.stringify(session));
+  } catch (error) {
+    console.warn('Could not persist tenant session:', error);
+  }
+};
+
+const clearStoredTenantSession = (): void => {
+  try {
+    localStorage.removeItem(TENANT_SESSION_KEY);
+  } catch (error) {
+    console.warn('Could not clear tenant session:', error);
+  }
 };
 
 const createInitialFormData = (): BillData => ({
@@ -219,8 +237,12 @@ const MainPage: React.FC = () => {
   const [receiptToDelete, setReceiptToDelete] = useState<ReceiptRecord | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [logoutForTenant, setLogoutForTenant] = useState(false);
+  const [tenantLogoutError, setTenantLogoutError] = useState('');
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptRecord | null>(null);
   const [tenantSession, setTenantSession] = useState<TenantSession | null>(getStoredTenantSession);
+  const [isTenantSessionVerified, setIsTenantSessionVerified] = useState(false);
+  const [tenantPreviewSession, setTenantPreviewSession] = useState<TenantSession | null>(null);
+  const [previewReturnTab, setPreviewReturnTab] = useState<Tab>('tenants');
   const [tenantDocs, setTenantDocs] = useState<TenantDocsRecord[]>([]);
   const [updateRequests, setUpdateRequests] = useState<TenantUpdateRequest[]>([]);
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
@@ -266,7 +288,18 @@ const MainPage: React.FC = () => {
 
   const search = useReceiptSearch();
 
-  const userRole: UserRole = isAdmin && user ? 'admin' : tenantSession ? 'tenant' : 'public';
+  const userRole: UserRole =
+    isAdmin && user
+      ? 'admin'
+      : tenantSession && isTenantSessionVerified
+      ? 'tenant'
+      : 'public';
+  const isTenantPreviewMode = Boolean(isAdmin && user && tenantPreviewSession);
+  const activeTenantSession = isTenantPreviewMode
+    ? tenantPreviewSession
+    : isTenantSessionVerified
+    ? tenantSession
+    : null;
   const previousRole = useRef<UserRole>(userRole);
 
   const applyTheme = (nextTheme: ThemeMode) => {
@@ -338,9 +371,38 @@ const MainPage: React.FC = () => {
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
 
+  useEffect(() => {
+    let active = true;
+    if (!tenantSession) {
+      setIsTenantSessionVerified(true);
+      return () => {
+        active = false;
+      };
+    }
+
+    validateTenantSession()
+      .then((validatedSession) => {
+        if (!active) return;
+        storeTenantSession(validatedSession);
+        setTenantSession(validatedSession);
+        setIsTenantSessionVerified(true);
+      })
+      .catch((error: unknown) => {
+        console.warn('Stored tenant session could not be verified:', error);
+        if (!active) return;
+        clearStoredTenantSession();
+        setTenantSession(null);
+        setIsTenantSessionVerified(true);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const getPathForTab = (tab: Tab, subTab = settingsSubTab): string => {
     if (tab === 'calculator' && isAdmin) return '/admin/bills';
-    if (tab === 'tenant-portal' && !tenantSession) return '/login';
+    if (tab === 'tenant-portal' && !tenantSession && !isTenantPreviewMode) return '/login';
     if (tab === 'landlord') return SETTINGS_TAB_TO_PATH[subTab];
     return TAB_TO_PATH[tab] || '/';
   };
@@ -370,15 +432,18 @@ const MainPage: React.FC = () => {
   useEffect(() => {
     const handlePopState = () => {
       const pathname = window.location.pathname;
+      if (isTenantPreviewMode && !pathname.startsWith('/tenant/')) {
+        setTenantPreviewSession(null);
+      }
       setActiveTabState(getTabFromPath(pathname));
       setSettingsSubTab(getSettingsTabFromPath(pathname));
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [isTenantPreviewMode]);
 
   useEffect(() => {
-    if (!isAuthReady) return;
+    if (!isAuthReady || !isTenantSessionVerified) return;
     const isTenantTab =
       activeTab === 'tenant-portal' || TENANT_ONLY_TABS.includes(activeTab);
     if (userRole !== 'admin' && !(userRole === 'tenant' && isTenantTab)) return;
@@ -393,7 +458,7 @@ const MainPage: React.FC = () => {
         canonicalPath
       );
     }
-  }, [isAuthReady, userRole, activeTab, settingsSubTab, tenantSession]);
+  }, [isAuthReady, isTenantSessionVerified, userRole, activeTab, settingsSubTab, tenantSession]);
   const tenantsWithDocuments = useMemo(() => {
     const docsByFlat = new Map<string, TenantDocsRecord>(
       tenantDocs.map(
@@ -418,8 +483,12 @@ const MainPage: React.FC = () => {
 
   // Route protection: redirect unauthorized visitors to Login ('tenant-portal')
   useEffect(() => {
-    if (!isAuthReady) return;
-    if (window.location.pathname.startsWith('/tenant/') && !tenantSession) {
+    if (!isAuthReady || !isTenantSessionVerified) return;
+    if (
+      window.location.pathname.startsWith('/tenant/') &&
+      !tenantSession &&
+      !isTenantPreviewMode
+    ) {
       setActiveTab('tenant-portal');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -433,7 +502,7 @@ const MainPage: React.FC = () => {
       setActiveTab('tenant-portal');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [isAuthReady, userRole, activeTab, tenantSession]);
+  }, [isAuthReady, isTenantSessionVerified, userRole, activeTab, tenantSession, isTenantPreviewMode]);
 
   // Send newly authenticated users to the dashboard for their role.
   useEffect(() => {
@@ -486,7 +555,36 @@ const MainPage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleViewTenantPortal = (tenant: Tenant) => {
+    if (!user?.uid) return;
+    setPreviewReturnTab(activeTab);
+    setTenantPreviewSession({
+      flatNo: tenant.flatNo,
+      mobile: tenant.phone,
+      tenantName: tenant.name,
+      tenantId: tenant.id,
+      ownerId: user.uid,
+      photoUrl: tenant.photoUrl,
+    });
+    setActiveTabState('tenant-portal');
+    window.history.pushState({ tab: 'tenant-portal' }, '', TAB_TO_PATH['tenant-portal']);
+  };
+
+  const handleReturnFromTenantPreview = () => {
+    setTenantPreviewSession(null);
+    setActiveTab(isAdmin ? previewReturnTab : 'search');
+  };
+
   const handleAdminLogout = async () => {
+    setTenantLogoutError('');
+    try {
+      await logoutTenantSession();
+    } catch (error) {
+      console.error('Tenant session cleanup failed during admin logout:', error);
+      setTenantLogoutError(
+        error instanceof Error ? error.message : 'ভাড়াটিয়া সেশন পরিষ্কার করা যায়নি।'
+      );
+    }
     setShowLogoutConfirm(false);
     setLogoutForTenant(false);
     setTenantToDelete(null);
@@ -495,17 +593,31 @@ const MainPage: React.FC = () => {
     setEditingReceiptId(null);
     setResult(null);
     setFormData(createInitialFormData());
-    localStorage.removeItem(TENANT_SESSION_KEY);
+    setTenantPreviewSession(null);
+    clearStoredTenantSession();
     setTenantSession(null);
+    setIsTenantSessionVerified(true);
     navigateToPublicHome();
     await logout();
   };
 
   const handleTenantLogout = async () => {
+    setTenantLogoutError('');
+    try {
+      await logoutTenantSession();
+    } catch (error) {
+      console.error('Tenant logout failed:', error);
+      setShowLogoutConfirm(false);
+      setTenantLogoutError(
+        error instanceof Error ? error.message : 'সেশন মুছে লগআউট করা যায়নি। আবার চেষ্টা করুন।'
+      );
+      return;
+    }
     setShowLogoutConfirm(false);
     setLogoutForTenant(false);
-    localStorage.removeItem(TENANT_SESSION_KEY);
+    clearStoredTenantSession();
     setTenantSession(null);
+    setIsTenantSessionVerified(true);
     navigateToPublicHome();
     await logout();
   };
@@ -699,11 +811,12 @@ const MainPage: React.FC = () => {
         setActiveTab={setActiveTab}
         landlord={landlord}
         user={user}
-        isAdmin={isAdmin}
+        isAdmin={isAdmin && !isTenantPreviewMode}
         isSigningIn={isSigningIn}
         theme={theme}
         onToggleTheme={handleToggleTheme}
-        tenantSession={tenantSession}
+        tenantSession={activeTenantSession}
+        tenantPreviewMode={isTenantPreviewMode}
         pendingRequestCount={isAdmin ? pendingUpdateRequests.length : 0}
         pendingComplaintCount={isAdmin ? pendingComplaintsCount : 0}
         onSignIn={handleSignIn}
@@ -712,20 +825,49 @@ const MainPage: React.FC = () => {
           setShowLogoutConfirm(true);
         }}
         onTenantLogout={() => {
+          if (isTenantPreviewMode) {
+            handleReturnFromTenantPreview();
+            return;
+          }
           setLogoutForTenant(true);
           setShowLogoutConfirm(true);
         }}
       />
 
+      {isTenantPreviewMode && activeTenantSession && (
+        <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-900">
+          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+            <p className="text-xs sm:text-sm font-medium">
+              আপনি অ্যাডমিন হিসেবে {activeTenantSession.tenantName} (ফ্ল্যাট {activeTenantSession.flatNo})-এর পোর্টাল দেখছেন।
+            </p>
+            <button
+              type="button"
+              onClick={handleReturnFromTenantPreview}
+              className="shrink-0 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+            >
+              অ্যাডমিন পোর্টালে ফিরে যান
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 min-w-0 flex flex-col">
         <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
+        {tenantLogoutError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 shadow-sm"
+          >
+            {tenantLogoutError}
+          </div>
+        )}
         {authError && !isAdmin && (
           <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 shadow-sm">
             {authError}
           </div>
         )}
 
-        {isAdmin && (!landlord.houseName || !landlord.name || !landlord.mobile) && activeTab !== 'landlord' && (
+        {isAdmin && !isTenantPreviewMode && (!landlord.houseName || !landlord.name || !landlord.mobile) && activeTab !== 'landlord' && (
           <ProfileWarningBanner onSetupProfile={() => setActiveTab('landlord')} />
         )}
 
@@ -868,6 +1010,7 @@ const MainPage: React.FC = () => {
                   }
                 }}
                 onRequestDeleteTenant={setTenantToDelete}
+                onViewTenantPortal={handleViewTenantPortal}
               />
             )}
 
@@ -902,15 +1045,26 @@ const MainPage: React.FC = () => {
               activeTab === 'tenant-complaints' ||
               activeTab === 'tenant-profile') && (
               <TenantPortalView
-                session={tenantSession}
+                session={activeTenantSession}
+                isAdminPreview={isTenantPreviewMode}
                 activeSection={tenantActiveSection}
                 onLoginSuccess={(nextSession) => {
-                  localStorage.setItem(TENANT_SESSION_KEY, JSON.stringify(nextSession));
+                  if (isTenantPreviewMode) {
+                    setTenantPreviewSession(nextSession);
+                    return;
+                  }
+                  storeTenantSession(nextSession);
                   setTenantSession(nextSession);
+                  setIsTenantSessionVerified(true);
                 }}
                 onUpdateSession={(nextSession) => {
-                  localStorage.setItem(TENANT_SESSION_KEY, JSON.stringify(nextSession));
+                  if (isTenantPreviewMode) {
+                    setTenantPreviewSession(nextSession);
+                    return;
+                  }
+                  storeTenantSession(nextSession);
                   setTenantSession(nextSession);
+                  setIsTenantSessionVerified(true);
                 }}
                 onViewReceipt={setViewingReceipt}
               />

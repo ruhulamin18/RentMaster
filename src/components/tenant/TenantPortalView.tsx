@@ -9,9 +9,11 @@ import {
   Edit3,
   ExternalLink,
   Eye,
+  EyeOff,
   FileText,
   IdCard,
   LogIn,
+  Lock,
   MapPin,
   Phone,
   Receipt,
@@ -54,6 +56,7 @@ import {
   uploadFileToDrive,
 } from '../../services/driveService';
 import { cleanPhoneNumber, formatCurrency } from '../../utils/formatters';
+import { changeTenantPassword, loginTenant } from '../../services/tenantAuth';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { DocType } from '../common/DocumentUploadCard';
 
@@ -61,6 +64,7 @@ export type TenantPortalSection = 'bills' | 'receipts' | 'complaints' | 'profile
 
 interface TenantPortalViewProps {
   session: TenantSession | null;
+  isAdminPreview?: boolean;
   activeSection?: TenantPortalSection;
   onLoginSuccess: (session: TenantSession) => void;
   onUpdateSession: (session: TenantSession) => void;
@@ -108,6 +112,7 @@ const getStatusBadge = (rec: ReceiptRecord) => {
 
 export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   session,
+  isAdminPreview = false,
   activeSection = 'bills',
   onLoginSuccess,
   onUpdateSession,
@@ -115,6 +120,8 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 }) => {
   const [flatInput, setFlatInput] = useState('');
   const [mobileInput, setMobileInput] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [isLoginPasswordVisible, setIsLoginPasswordVisible] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
 
@@ -157,7 +164,13 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordSavedMsg, setPasswordSavedMsg] = useState<string | null>(null);
+  const [isNewPasswordVisible, setIsNewPasswordVisible] = useState(false);
+  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
+  const [isSavingPassword, setIsSavingPassword] = useState(false);
+  const [passwordSavedMsg, setPasswordSavedMsg] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const docsStorageKey = session
     ? `rentmaster_tenant_docs_${session.flatNo}_${cleanPhoneNumber(session.mobile)}`
@@ -498,52 +511,61 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
     e.preventDefault();
     const cleanFlat = flatInput.trim();
     const cleanMobile = mobileInput.trim();
-    if (!cleanFlat || !cleanMobile) {
-      setLoginError('সঠিক ফ্ল্যাট নম্বর ও মোবাইল নম্বর দিন। কোনো রেকর্ড পাওয়া যায়নি।');
+    if (!cleanFlat || !cleanMobile || !loginPassword) {
+      setLoginError('ফ্ল্যাট, মোবাইল নম্বর ও পাসওয়ার্ড দিন।');
       return;
     }
 
     setLoginError('');
     setIsLoggingIn(true);
     try {
+      const nextSession = await loginTenant(cleanFlat, cleanMobile, loginPassword);
       const matched = await fetchTenantReceipts(cleanFlat, cleanMobile);
-      if (matched.length === 0) {
-        setLoginError('সঠিক ফ্ল্যাট নম্বর ও মোবাইল নম্বর দিন। কোনো রেকর্ড পাওয়া যায়নি।');
-        setIsLoggingIn(false);
-        return;
-      }
-
-      const latest = matched[0];
-      const flatNo = latest.flatNo || cleanFlat.toUpperCase();
-      const mobile = latest.tenantPhone || latest.phone || cleanMobile;
-      let savedPhotoUrl = '';
-      try {
-        const savedDocsRaw = localStorage.getItem(
-          `rentmaster_tenant_docs_${flatNo}_${cleanPhoneNumber(mobile)}`
-        );
-        if (savedDocsRaw) {
-          savedPhotoUrl = JSON.parse(savedDocsRaw).photoUrl || '';
-        }
-      } catch {
-        savedPhotoUrl = '';
-      }
-
-      const nextSession: TenantSession = {
-        flatNo,
-        mobile,
-        tenantName: latest.tenantName || 'ভাড়াটিয়া',
-        tenantId: latest.tenantId,
-        ownerId: latest.ownerId,
-        photoUrl: savedPhotoUrl || undefined,
-      };
-
       setReceipts(matched);
+      setLoginPassword('');
       onLoginSuccess(nextSession);
     } catch (err) {
       console.error('Tenant login failed:', err);
-      setLoginError('সঠিক ফ্ল্যাট নম্বর ও মোবাইল নম্বর দিন। কোনো রেকর্ড পাওয়া যায়নি।');
+      setLoginError(
+        err instanceof Error ? err.message : 'তথ্য বা পাসওয়ার্ড সঠিক নয়।'
+      );
     } finally {
       setIsLoggingIn(false);
+    }
+  };
+
+  const handleTenantPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 4) {
+      setPasswordSavedMsg({ type: 'error', text: 'কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড বা পিন দিন।' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordSavedMsg({ type: 'error', text: 'দুটি পাসওয়ার্ড মেলেনি।' });
+      return;
+    }
+    if (!session) {
+      setPasswordSavedMsg({
+        type: 'error',
+        text: 'নিরাপদ সেশন পাওয়া যায়নি। লগআউট করে আবার লগইন করুন।',
+      });
+      return;
+    }
+
+    setIsSavingPassword(true);
+    setPasswordSavedMsg(null);
+    try {
+      await changeTenantPassword(newPassword);
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordSavedMsg({ type: 'success', text: 'পাসওয়ার্ড / পিন সফলভাবে আপডেট হয়েছে!' });
+    } catch (err) {
+      setPasswordSavedMsg({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'পাসওয়ার্ড আপডেট করা যায়নি।',
+      });
+    } finally {
+      setIsSavingPassword(false);
     }
   };
 
@@ -856,6 +878,43 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
                     className="w-full h-12 pl-10 pr-4 rounded-xl bg-slate-50/70 border border-slate-200 text-sm sm:text-base font-semibold text-slate-900 tabular-nums placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="tenant-login-password" className="text-xs font-semibold text-slate-700 block">
+                  পাসওয়ার্ড / পিন
+                </label>
+                <div className="relative flex items-center">
+                  <Lock
+                    className="w-[18px] h-[18px] text-slate-400 absolute left-3.5 pointer-events-none"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="tenant-login-password"
+                    type={isLoginPasswordVisible ? 'text' : 'password'}
+                    value={loginPassword}
+                    onChange={(e) => {
+                      setLoginError('');
+                      setLoginPassword(e.target.value);
+                    }}
+                    placeholder="পাসওয়ার্ড / পিন লিখুন"
+                    autoComplete="current-password"
+                    required
+                    className="w-full h-12 pl-10 pr-12 rounded-xl bg-slate-50/70 border border-slate-200 text-sm sm:text-base font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 outline-none transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsLoginPasswordVisible((visible) => !visible)}
+                    aria-label={isLoginPasswordVisible ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখান'}
+                    className="absolute right-3.5 text-slate-400 hover:text-slate-700"
+                  >
+                    {isLoginPasswordVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  কাস্টম পাসওয়ার্ড সেট না থাকলে মোবাইল নম্বরটি পাসওয়ার্ড হিসেবে ব্যবহার করুন।
+                </p>
               </div>
 
               {loginError && (
@@ -1504,6 +1563,19 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
             </div>
           </div>
 
+          {isAdminPreview ? (
+            <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" strokeWidth={1.85} />
+                </div>
+                <h2 className="text-base font-bold text-[#0F172A]">পাসওয়ার্ড / পিন</h2>
+              </div>
+              <p className="text-xs leading-relaxed text-[#475569]">
+                অ্যাডমিন প্রিভিউতে ভাড়াটিয়ার পাসওয়ার্ড পরিবর্তন করা যাবে না। ভাড়াটিয়া সম্পাদনা মডাল থেকে পাসওয়ার্ড পরিচালনা করুন।
+              </p>
+            </div>
+          ) : (
           <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
@@ -1515,58 +1587,69 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
               </div>
             </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (newPassword.length < 4) {
-                  setPasswordSavedMsg('কমপক্ষে ৪ সংখ্যার পাসওয়ার্ড বা পিন দিন।');
-                  return;
-                }
-                if (newPassword !== confirmPassword) {
-                  setPasswordSavedMsg('দুটি পাসওয়ার্ড মেলেনি।');
-                  return;
-                }
-                localStorage.setItem(
-                  `rentmaster_tenant_pin_${session.flatNo}_${cleanPhoneNumber(session.mobile)}`,
-                  newPassword
-                );
-                setNewPassword('');
-                setConfirmPassword('');
-                setPasswordSavedMsg('পাসওয়ার্ড / পিন সফলভাবে আপডেট হয়েছে!');
-              }}
-              className="space-y-3"
-            >
-              <input
-                type="password"
-                placeholder="নতুন পাসওয়ার্ড / পিন"
-                value={newPassword}
-                onChange={(e) => {
-                  setPasswordSavedMsg(null);
-                  setNewPassword(e.target.value);
-                }}
-                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none text-sm font-medium"
-              />
-              <input
-                type="password"
-                placeholder="পাসওয়ার্ড নিশ্চিত করুন"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setPasswordSavedMsg(null);
-                  setConfirmPassword(e.target.value);
-                }}
-                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none text-sm font-medium"
-              />
+            <form onSubmit={handleTenantPasswordSubmit} className="space-y-3">
+              <div className="relative">
+                <input
+                  type={isNewPasswordVisible ? 'text' : 'password'}
+                  placeholder="নতুন পাসওয়ার্ড / পিন"
+                  value={newPassword}
+                  onChange={(e) => {
+                    setPasswordSavedMsg(null);
+                    setNewPassword(e.target.value);
+                  }}
+                  autoComplete="new-password"
+                  className="w-full h-11 pl-3.5 pr-11 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none text-sm font-medium"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsNewPasswordVisible((visible) => !visible)}
+                  aria-label={isNewPasswordVisible ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখান'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  {isNewPasswordVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={isConfirmPasswordVisible ? 'text' : 'password'}
+                  placeholder="পাসওয়ার্ড নিশ্চিত করুন"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setPasswordSavedMsg(null);
+                    setConfirmPassword(e.target.value);
+                  }}
+                  autoComplete="new-password"
+                  className="w-full h-11 pl-3.5 pr-11 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none text-sm font-medium"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmPasswordVisible((visible) => !visible)}
+                  aria-label={isConfirmPasswordVisible ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখান'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                >
+                  {isConfirmPasswordVisible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
               {passwordSavedMsg && (
-                <p className="text-xs font-semibold text-emerald-700">{passwordSavedMsg}</p>
+                <p
+                  role={passwordSavedMsg.type === 'error' ? 'alert' : 'status'}
+                  className={`text-xs font-semibold ${
+                    passwordSavedMsg.type === 'error' ? 'text-rose-700' : 'text-emerald-700'
+                  }`}
+                >
+                  {passwordSavedMsg.text}
+                </p>
               )}
               <button
                 type="submit"
-                className="w-full min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                disabled={isSavingPassword}
+                className="w-full min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
-                পাসওয়ার্ড আপডেট করুন
+                {isSavingPassword ? 'সংরক্ষণ হচ্ছে...' : 'পাসওয়ার্ড আপডেট করুন'}
               </button>
             </form>
           </div>
+          )}
         </div>
       )}
 

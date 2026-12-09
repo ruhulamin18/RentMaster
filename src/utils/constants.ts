@@ -1,5 +1,8 @@
 import { User } from 'firebase/auth';
 import { LandlordInfo, Tenant } from '../types';
+import { ADMIN_EMAILS } from './adminEmails';
+
+export { ADMIN_EMAILS } from './adminEmails';
 
 export const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -27,11 +30,6 @@ export const LANDLORD_DEFAULT: LandlordInfo = {
   defaultGarbageBill: 0,
   defaultWaterBill: 0,
 };
-
-export const ADMIN_EMAILS = [
-  'amin2305101727@diu.edu.bd',
-  'mdruhulaminridoy18@gmail.com',
-];
 
 export const UNAUTHORIZED_ADMIN_MESSAGE =
   'এই Gmail admin list-এ নেই। Landlord/Admin access পেতে অনুমোদিত Gmail দিয়ে sign in করুন।';

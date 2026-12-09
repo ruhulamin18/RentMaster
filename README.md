@@ -105,6 +105,28 @@ For Google sign-in to work in production, add `localhost` and each deployed Verc
 hostname (production, preview, or custom domain) under **Firebase Console →
 Authentication → Settings → Authorized domains**.
 
+### Tenant Portal Credentials API
+
+Tenant passwords are validated by the `/api/tenant-auth` server function and stored
+as salted hashes in a private Firestore collection. Do not add service-account keys
+or session secrets to frontend `VITE_` variables or commit them to source control.
+
+Configure these server-side environment variables in Vercel for every environment,
+and in a local `.env.local` file when using `npm run dev`:
+
+```env
+FIREBASE_SERVICE_ACCOUNT_JSON=<full service-account JSON on one line>
+FIREBASE_DATABASE_ID=your-firestore-database-id
+TENANT_SESSION_SECRET=use-a-random-secret-at-least-32-characters-long
+```
+
+The service account needs access to the configured Firestore database and Firebase
+Authentication token verification. Generate `TENANT_SESSION_SECRET` independently
+for each environment. Local tenant login and credential management require these
+variables; the service-account JSON and session secret must remain server-only.
+Tenants without a server-side password hash use their current mobile number as the
+default password. Older browser-only PIN values are not migrated.
+
 ---
 
 ## 👨‍💼 User Roles

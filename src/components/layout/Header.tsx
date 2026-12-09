@@ -43,6 +43,7 @@ interface HeaderProps {
   onSignIn: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onRequestLogout: () => void;
   onTenantLogout?: () => void;
+  tenantPreviewMode?: boolean;
 }
 
 const NAV_ITEMS: {
@@ -141,6 +142,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSignIn,
   onRequestLogout,
   onTenantLogout,
+  tenantPreviewMode = false,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isTenantMenuOpen, setIsTenantMenuOpen] = useState(false);
@@ -389,7 +391,7 @@ export const Header: React.FC<HeaderProps> = ({
                             className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors text-left"
                           >
                             <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                            <span>লগআউট</span>
+                            <span>{tenantPreviewMode ? 'অ্যাডমিন পোর্টালে ফিরে যান' : 'লগআউট'}</span>
                           </button>
                         </div>
                       </motion.div>
@@ -566,7 +568,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="w-full min-h-[42px] bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 py-2 px-3 rounded-lg font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
                   >
                     <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    <span>লগআউট</span>
+                    <span>{tenantPreviewMode ? 'অ্যাডমিন পোর্টালে ফিরে যান' : 'লগআউট'}</span>
                   </button>
                 </div>
               ) : (

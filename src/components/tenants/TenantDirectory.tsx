@@ -5,6 +5,7 @@ import {
   Camera,
   Check,
   ExternalLink,
+  Eye,
   FileText,
   IdCard,
   Lock,
@@ -36,6 +37,7 @@ interface TenantDirectoryProps {
   onApproveUpdateRequest?: (request: TenantUpdateRequest) => Promise<void>;
   onRejectUpdateRequest?: (requestId: string) => Promise<void>;
   onSignIn: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onViewTenantPortal: (tenant: Tenant) => void;
   onSaveTenant: (tenant: Tenant) => Promise<void> | void;
   onRequestDeleteTenant: (tenant: Tenant) => void;
 }
@@ -49,6 +51,7 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
   onApproveUpdateRequest,
   onRejectUpdateRequest,
   onSignIn,
+  onViewTenantPortal,
   onSaveTenant,
   onRequestDeleteTenant,
 }) => {
@@ -378,6 +381,18 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
+                        onClick={() => onViewTenantPortal(tenant)}
+                        aria-label={`View ${tenant.name}'s portal`}
+                        title="পোর্টাল দেখুন"
+                        className="min-h-[40px] min-w-[40px] gap-1.5 rounded-xl px-2.5 text-[#475569] hover:bg-emerald-50 hover:text-[#059669] border border-[#E2E8F0] transition-colors flex items-center justify-center"
+                      >
+                        <Eye className="w-4 h-4" strokeWidth={1.75} />
+                        <span className="hidden sm:inline text-[11px] font-semibold whitespace-nowrap">
+                          পোর্টাল দেখুন
+                        </span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setEditingTenant(tenant)}
                         aria-label={`Edit ${tenant.name}`}
                         className="min-h-[40px] min-w-[40px] rounded-xl text-[#475569] hover:bg-emerald-50 hover:text-[#059669] border border-[#E2E8F0] transition-colors flex items-center justify-center"
@@ -569,6 +584,18 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onViewTenantPortal(tenant)}
+                            title="পোর্টাল দেখুন"
+                            aria-label={`View ${tenant.name}'s portal`}
+                            className="min-h-[40px] min-w-[40px] gap-1.5 rounded-xl px-2.5 text-[#475569] hover:bg-emerald-50 hover:text-[#059669] border border-transparent hover:border-emerald-200 transition-colors flex items-center justify-center"
+                          >
+                            <Eye className="w-4 h-4" strokeWidth={1.75} />
+                            <span className="text-[11px] font-semibold whitespace-nowrap">
+                              পোর্টাল দেখুন
+                            </span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => setEditingTenant(tenant)}
