@@ -100,6 +100,30 @@ export const fetchPublicNotices = async (): Promise<NoticeItem[]> => {
   }
 };
 
+export const subscribePublicNotices = (
+  callback: (notices: NoticeItem[]) => void
+) => {
+  const q = query(collection(db, 'notices'), orderBy('createdAt', 'desc'));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<NoticeItem, 'id'>),
+      }));
+      callback(items.sort((a, b) => {
+        if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+          return a.isPinned ? -1 : 1;
+        }
+        return toMillis(b.createdAt) - toMillis(a.createdAt);
+      }));
+    },
+    (error) => {
+      console.error('Could not subscribe to notices:', error);
+    }
+  );
+};
+
 export const createNotice = async (
   data: Omit<NoticeItem, 'id' | 'createdAt' | 'updatedAt'>
 ): Promise<string> => {
@@ -405,6 +429,41 @@ export const subscribeTenantDocsLive = (
     },
     (error) => {
       console.warn('subscribeTenantDocsLive error:', error);
+    }
+  );
+};
+
+export interface TenantDocsRecord {
+  flatNo: string;
+  photoUrl?: string;
+  nidUrl?: string;
+  otherDocUrl?: string;
+}
+
+export const subscribeOwnerTenantDocs = (
+  ownerId: string,
+  callback: (documents: TenantDocsRecord[]) => void
+) => {
+  const q = query(collection(db, 'tenant_docs'), where('ownerId', '==', ownerId));
+  return onSnapshot(
+    q,
+    (snap) => {
+      callback(
+        snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            flatNo: String(data.flatNo || ''),
+            ...(typeof data.photoUrl === 'string' ? { photoUrl: data.photoUrl } : {}),
+            ...(typeof data.nidUrl === 'string' ? { nidUrl: data.nidUrl } : {}),
+            ...(typeof data.otherDocUrl === 'string'
+              ? { otherDocUrl: data.otherDocUrl }
+              : {}),
+          };
+        })
+      );
+    },
+    (error) => {
+      console.error(`Could not subscribe to tenant documents for ${ownerId}:`, error);
     }
   );
 };

@@ -367,8 +367,9 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
         session.flatNo,
         session.tenantId,
         (liveData) => {
-          if (!active || liveData.length === 0) return;
+          if (!active) return;
           setReceipts(liveData);
+          if (liveData.length === 0) return;
           const latest = liveData[0];
           const nextName = latest.tenantName || session.tenantName;
           const nextMobile = latest.tenantPhone || latest.phone || session.mobile;

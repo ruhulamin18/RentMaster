@@ -72,6 +72,11 @@ service cloud.firestore {
                             tenantDocId.matches('^' + request.resource.data.ownerId + '_.*$');
     }
 
+    match /notices/{noticeId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
     match /{path=**}/receipts/{receiptId} {
       allow read: if true;
     }

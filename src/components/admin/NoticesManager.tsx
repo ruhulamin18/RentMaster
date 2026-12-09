@@ -4,7 +4,7 @@ import { NoticeItem } from '../../types';
 import {
   createNotice,
   deleteNotice,
-  fetchPublicNotices,
+  subscribePublicNotices,
   updateNotice,
 } from '../../services/publicService';
 import { ConfirmModal } from '../common/ConfirmModal';
@@ -23,15 +23,11 @@ export const NoticesManager: React.FC = () => {
   const [category, setCategory] = useState<'সাধারণ' | 'জরুরি'>('সাধারণ');
   const [isPinned, setIsPinned] = useState(false);
 
-  const loadNotices = async () => {
-    setIsLoading(true);
-    const data = await fetchPublicNotices();
-    setNotices(data);
-    setIsLoading(false);
-  };
-
   useEffect(() => {
-    loadNotices();
+    return subscribePublicNotices((items) => {
+      setNotices(items);
+      setIsLoading(false);
+    });
   }, []);
 
   const resetForm = () => {
@@ -81,7 +77,6 @@ export const NoticesManager: React.FC = () => {
         setFeedback({ type: 'success', message: 'নতুন নোটিশ সফলভাবে প্রকাশ করা হয়েছে।' });
       }
       resetForm();
-      await loadNotices();
     } catch (error) {
       console.error('Notice save error:', error);
       setFeedback({ type: 'error', message: 'নোটিশ সেভ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।' });
@@ -96,7 +91,6 @@ export const NoticesManager: React.FC = () => {
       await deleteNotice(noticeToDelete.id);
       setFeedback({ type: 'success', message: 'নোটিশটি মুছে ফেলা হয়েছে।' });
       if (editingId === noticeToDelete.id) resetForm();
-      await loadNotices();
     } catch (error) {
       console.error('Notice delete error:', error);
       setFeedback({ type: 'error', message: 'নোটিশ ডিলিট করতে সমস্যা হয়েছে।' });

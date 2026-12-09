@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, Calendar, Pin } from 'lucide-react';
 import { NoticeItem } from '../../types';
-import { fetchPublicNotices } from '../../services/publicService';
+import { subscribePublicNotices } from '../../services/publicService';
 
 const DEFAULT_NOTICES: NoticeItem[] = [
   {
@@ -50,18 +50,10 @@ export const NoticesView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      setIsLoading(true);
-      const data = await fetchPublicNotices();
-      if (!active) return;
+    return subscribePublicNotices((data) => {
       setNotices(data.length > 0 ? data : DEFAULT_NOTICES);
       setIsLoading(false);
-    };
-    load();
-    return () => {
-      active = false;
-    };
+    });
   }, []);
 
   return (

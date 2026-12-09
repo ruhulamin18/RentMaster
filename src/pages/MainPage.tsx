@@ -18,11 +18,14 @@ import {
   fetchAllVacantFlats,
   rejectTenantUpdateRequest,
   saveTenantDocsToCloud,
+  subscribeOwnerTenantDocs,
   subscribeAllComplaints,
   subscribeTenantUpdateRequests,
+  TenantDocsRecord,
 } from '../services/publicService';
 import { MONTHS } from '../utils/constants';
 import { getRecordTimestamp, toBengaliDigits } from '../utils/formatters';
+import { normalizeStr } from '../utils/searchHelpers';
 import { useAuthAndData } from '../hooks/useAuthAndData';
 import { useReceiptSearch } from '../hooks/useReceiptSearch';
 import { Header } from '../components/layout/Header';
@@ -153,6 +156,7 @@ const MainPage: React.FC = () => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptRecord | null>(null);
   const [tenantSession, setTenantSession] = useState<TenantSession | null>(getStoredTenantSession);
+  const [tenantDocs, setTenantDocs] = useState<TenantDocsRecord[]>([]);
   const [updateRequests, setUpdateRequests] = useState<TenantUpdateRequest[]>([]);
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
   const [vacantFlats, setVacantFlats] = useState<VacantFlatItem[]>([]);
@@ -199,6 +203,21 @@ const MainPage: React.FC = () => {
 
   const userRole: UserRole = isAdmin && user ? 'admin' : tenantSession ? 'tenant' : 'public';
   const previousRole = useRef<UserRole>(userRole);
+  const tenantsWithDocuments = useMemo(() => {
+    const docsByFlat = new Map(
+      tenantDocs.map((tenantDoc) => [normalizeStr(tenantDoc.flatNo), tenantDoc])
+    );
+    return tenants.map((tenant) => {
+      const docs = docsByFlat.get(normalizeStr(tenant.flatNo));
+      if (!docs) return tenant;
+      return {
+        ...tenant,
+        ...(docs.photoUrl !== undefined ? { photoUrl: docs.photoUrl } : {}),
+        ...(docs.nidUrl !== undefined ? { nidUrl: docs.nidUrl } : {}),
+        ...(docs.otherDocUrl !== undefined ? { otherDocUrl: docs.otherDocUrl } : {}),
+      };
+    });
+  }, [tenantDocs, tenants]);
 
   // Route protection: redirect unauthorized visitors to Login ('tenant-portal')
   useEffect(() => {
@@ -229,14 +248,17 @@ const MainPage: React.FC = () => {
       setUpdateRequests([]);
       setComplaints([]);
       setVacantFlats([]);
+      setTenantDocs([]);
       setShowPendingRequestsPopup(false);
       hasShownRequestsPopupRef.current = false;
       return;
     }
+    const unsubTenantDocs = subscribeOwnerTenantDocs(user.uid, setTenantDocs);
     const unsubReqs = subscribeTenantUpdateRequests(user.uid, setUpdateRequests);
     const unsubComplaints = subscribeAllComplaints(setComplaints);
     fetchAllVacantFlats().then(setVacantFlats).catch(() => setVacantFlats([]));
     return () => {
+      unsubTenantDocs();
       unsubReqs();
       unsubComplaints();
     };
@@ -558,7 +580,7 @@ const MainPage: React.FC = () => {
             {activeTab === 'tenants' && (
               <TenantDirectory
                 isAdmin={isAdmin}
-                tenants={tenants}
+                tenants={tenantsWithDocuments}
                 driveScriptUrl={landlord.driveUploadScriptUrl}
                 updateRequests={updateRequests}
                 onApproveUpdateRequest={async (req) => {
