@@ -21,12 +21,7 @@ export const cleanPhoneNumber = (mobile: string): string => {
   return (mobile || '').replace(/[^\d+]/g, '');
 };
 
-export const formatWhatsAppUrl = (mobile: string): string => {
-  const digits = (mobile || '').replace(/\D/g, '');
-  if (!digits) return 'https://wa.me/8801712011254';
-  if (digits.startsWith('88')) return `https://wa.me/${digits}`;
-  return `https://wa.me/88${digits}`;
-};
+export const WHATSAPP_CONTACT_URL = 'https://wa.me/8801816648095';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 

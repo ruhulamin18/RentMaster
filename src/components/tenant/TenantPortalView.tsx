@@ -13,6 +13,7 @@ import {
   IdCard,
   LogIn,
   MapPin,
+  MessageCircle,
   Phone,
   Receipt,
   Save,
@@ -53,7 +54,7 @@ import {
   normalizeDriveFileUrls,
   uploadFileToDrive,
 } from '../../services/driveService';
-import { cleanPhoneNumber, formatCurrency } from '../../utils/formatters';
+import { cleanPhoneNumber, formatCurrency, WHATSAPP_CONTACT_URL } from '../../utils/formatters';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { DocType } from '../common/DocumentUploadCard';
 
@@ -533,7 +534,6 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   }, [receipts]);
 
   const houseName = buildingProfile?.houseName || 'Hazi Vila';
-  const ownerTel = cleanPhoneNumber(buildingProfile?.mobile || '01712011254') || '01712011254';
 
   const openEditModal = () => {
     if (!session) return;
@@ -865,7 +865,9 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
               <p className="text-xs text-slate-500 text-center leading-relaxed">
                 তথ্য মিলছে না বা নম্বর পরিবর্তন করেছেন?{' '}
                 <a
-                  href={`tel:${ownerTel}`}
+                  href={WHATSAPP_CONTACT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline"
                 >
                   মালিকের সাথে যোগাযোগ করুন
@@ -1284,6 +1286,25 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
                 <Send className="w-4 h-4" />
                 <span>{isSubmittingComplaint ? 'জমা হচ্ছে...' : 'অভিযোগ জমা দিন'}</span>
               </button>
+              <a
+                href={`${WHATSAPP_CONTACT_URL}?text=${encodeURIComponent(
+                  [
+                    'ভাড়াটিয়ার অভিযোগ',
+                    `নাম: ${session.tenantName}`,
+                    `ফ্ল্যাট: ${session.flatNo}`,
+                    `মোবাইল: ${session.mobile}`,
+                    `বিষয়: ${complaintTitle.trim() || '—'}`,
+                    `ধরন: ${complaintCategory}`,
+                    `বিস্তারিত: ${complaintDesc.trim() || '—'}`,
+                  ].join('\n')
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[44px] rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-700 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>WhatsApp-এ অভিযোগ পাঠান</span>
+              </a>
             </form>
           </div>
 

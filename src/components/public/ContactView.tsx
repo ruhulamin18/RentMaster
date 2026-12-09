@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Building2, CheckCircle2, MapPin, MessageCircle, Phone, Send, User } from 'lucide-react';
 import { LandlordInfo } from '../../types';
 import { subscribePublicBuildingProfile } from '../../services/publicService';
-import { cleanPhoneNumber, formatWhatsAppUrl } from '../../utils/formatters';
+import { cleanPhoneNumber, WHATSAPP_CONTACT_URL } from '../../utils/formatters';
 
 interface ContactViewProps {
   landlord?: LandlordInfo;
@@ -42,7 +42,6 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
     liveProfile?.address || landlord?.address || DEFAULT_PUBLIC_PROFILE.address;
 
   const cleanMobile = cleanPhoneNumber(mobile) || DEFAULT_PUBLIC_PROFILE.mobile;
-  const whatsappUrl = formatWhatsAppUrl(mobile);
   const buildingDisplay = houseNo ? `${houseName} (${houseNo})` : houseName;
 
   return (
@@ -134,7 +133,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
             </a>
 
             <a
-              href={whatsappUrl}
+              href={WHATSAPP_CONTACT_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="min-h-[44px] w-full bg-white hover:bg-slate-50 text-[#0F172A] border border-[#E2E8F0] hover:border-slate-300 font-semibold px-5 py-3 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
@@ -162,7 +161,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
             const text = encodeURIComponent(
               `নাম: ${inquiryName.trim()}\nমোবাইল: ${inquiryPhone.trim()}\nবার্তা: ${inquiryMessage.trim()}`
             );
-            window.open(`https://wa.me/88${cleanMobile}?text=${text}`, '_blank', 'noopener,noreferrer');
+            window.open(`${WHATSAPP_CONTACT_URL}?text=${text}`, '_blank', 'noopener,noreferrer');
             setInquirySent(true);
             setInquiryName('');
             setInquiryPhone('');

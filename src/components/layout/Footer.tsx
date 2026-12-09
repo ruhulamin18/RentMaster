@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { MapPin, Phone, User } from 'lucide-react';
 import { LandlordInfo, Tab } from '../../types';
 import { subscribePublicBuildingProfile } from '../../services/publicService';
-import { cleanPhoneNumber } from '../../utils/formatters';
 
 interface FooterProps {
   landlord?: LandlordInfo;
@@ -29,10 +28,9 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
 
   const houseName = liveProfile?.houseName || landlord?.houseName || 'Hazi Vila';
   const ownerName = liveProfile?.name || landlord?.name || 'Hazi Md. Nazrul Islam';
-  const mobile = liveProfile?.mobile || landlord?.mobile || '01712011254';
+  const mobile = '01712011254';
   const address =
     liveProfile?.address || landlord?.address || 'Ruppur, Shahzadpur, Sirajganj';
-  const cleanMobile = cleanPhoneNumber(mobile) || '01712011254';
 
   const handleLinkClick = (tab: Tab) => {
     if (onNavigate) {
@@ -128,7 +126,7 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
                 <p className="flex items-center gap-2 min-w-0">
                   <Phone className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <a
-                    href={`tel:${cleanMobile}`}
+                    href="tel:01712011254"
                     className="font-semibold text-[#059669] hover:text-[#047857] tabular-nums break-all transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
                   >
                     {mobile}
@@ -143,7 +141,7 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
         <div className="bg-[#F8FAFC] border-t border-slate-200/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-row justify-between items-center gap-2 text-xs text-[#475569]">
             <p className="text-left">
-              &copy; 2026 RentMaster &bull; {houseName}. সর্বস্বত্ব সংরক্ষিত।
+              &copy; 2026 RentMaster &bull; {houseName}.
             </p>
             <p className="font-medium">
               Developed by{' '}
