@@ -64,8 +64,11 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
     { label: 'পূর্বের বকেয়া (Previous Arrears)', value: Number(data.previousDue) || 0 },
   ];
 
-  const isPaidInFull = (Number(data.remainingDue) || 0) <= 0;
-  const isLatePaid = Boolean(data.isLatePaid) && isPaidInFull;
+  const totalBill = Number(data.totalBill) || 0;
+  const paidAmount = Number(data.paidAmount) || 0;
+  const balance = Math.round((paidAmount - totalBill) * 100) / 100;
+  const isPaidInFull = balance === 0;
+  const hasAmountDue = balance < 0;
   const serialNo = ((data as any).id || Date.now()).toString().slice(-6);
   const formattedDate = formatDate(data.paymentDate);
 
@@ -73,7 +76,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
     <div className="receipt-container w-full max-w-[440px] mx-auto space-y-4">
       <div
         ref={memoCardRef}
-        className="w-full max-w-[440px] bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden relative p-4 pb-4 sm:px-6 sm:pt-6 sm:pb-5"
+        className="receipt-light w-full max-w-[440px] bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden relative p-4 pb-4 sm:px-6 sm:pt-6 sm:pb-5"
       >
         {/* Paid Watermark */}
         {data.paidAmount > 0 && (
@@ -197,40 +200,33 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
             <div className="flex items-center justify-between text-xs sm:text-sm px-1">
               <span className="font-bold text-[#0F172A]">সর্বমোট (Sub Total)</span>
               <span className="font-bold text-[#0F172A] tabular-nums">
-                {formatCurrency(Number(data.totalBill) || 0)}
+                {formatCurrency(totalBill)}
               </span>
             </div>
 
             <div className="flex items-center justify-between text-xs sm:text-sm px-1 text-[#059669]">
               <span className="font-semibold">জমা (Paid) (-)</span>
               <span className="font-bold tabular-nums">
-                {formatCurrency(Number(data.paidAmount) || 0)}
+                {formatCurrency(paidAmount)}
               </span>
             </div>
 
             <div
               className={`rounded-xl px-4 py-3 flex items-center justify-between gap-2 text-white ${
-                isLatePaid ? 'bg-amber-600' : isPaidInFull ? 'bg-[#059669]' : 'bg-[#0F172A]'
+                isPaidInFull ? 'bg-[#059669]' : hasAmountDue ? 'bg-rose-600' : 'bg-sky-700'
               }`}
             >
               <div>
                 <span className="text-xs sm:text-sm font-bold leading-none block">
-                  {isLatePaid
-                    ? 'পরিশোধিত (বিলম্বে)'
-                    : isPaidInFull
+                  {isPaidInFull
                     ? 'পরিশোধিত (PAID IN FULL)'
-                    : 'বকেয়া (BALANCE DUE)'}
+                    : hasAmountDue
+                    ? 'বকেয়া (DUE)'
+                    : 'অগ্রিম জমা (ADVANCE)'}
                 </span>
-                {isLatePaid && data.settledInMonth && (
-                  <span className="text-[10px] font-medium text-amber-100 block mt-1 leading-none">
-                    {data.settledInMonth}-এ পরিশোধিত
-                  </span>
-                )}
               </div>
               <span className="text-base sm:text-lg font-bold tabular-nums whitespace-nowrap leading-none">
-                {isPaidInFull
-                  ? formatCurrency(0)
-                  : formatCurrency(Number(data.remainingDue) || 0)}
+                {formatCurrency(Math.abs(balance))}
               </span>
             </div>
           </div>

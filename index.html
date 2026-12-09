@@ -119,6 +119,57 @@
         --color-receipt-dot: #334155;
       }
 
+      html[data-theme="dark"] .receipt-light {
+        color-scheme: light;
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        --color-canvas: #f8fafc;
+        --color-surface: #ffffff;
+        --color-surface-subtle: #f8fafc;
+        --color-surface-muted: #f1f5f9;
+        --color-surface-active: #e2e8f0;
+        --color-surface-inset: #f8fafc;
+        --color-nav-surface: rgba(255, 255, 255, 0.9);
+        --color-surface-fade: rgba(255, 255, 255, 0.8);
+        --color-foreground: #0f172a;
+        --color-foreground-muted: #475569;
+        --color-foreground-subtle: #64748b;
+        --color-border: #e2e8f0;
+        --color-border-strong: #cbd5e1;
+        --color-accent: #047857;
+        --color-primary: #047857;
+        --color-primary-hover: #065f46;
+        --color-accent-hover: #065f46;
+        --color-accent-surface: #ecfdf5;
+        --color-accent-surface-hover: #d1fae5;
+        --color-accent-border: #a7f3d0;
+        --color-focus: #047857;
+        --color-danger: #be123c;
+        --color-danger-primary: #be123c;
+        --color-danger-primary-hover: #9f1239;
+        --color-danger-surface: #fff1f2;
+        --color-danger-surface-hover: #ffe4e6;
+        --color-danger-border: #fecdd3;
+        --color-warning: #92400e;
+        --color-warning-primary: #b45309;
+        --color-warning-primary-hover: #92400e;
+        --color-warning-surface: #fffbeb;
+        --color-warning-surface-hover: #fef3c7;
+        --color-warning-border: #fde68a;
+        --color-info-surface: #f1f5f9;
+        --color-info-ink: #075985;
+        --color-placeholder: #64748b;
+        --color-shadow: rgba(15, 23, 42, 0.08);
+        --color-focus-shadow: rgba(4, 120, 87, 0.18);
+        --color-receipt-dot: #e2e8f0;
+      }
+
+      html[data-theme="dark"] .receipt-light [class~="bg-[#0F172A]"] {
+        background-color: #0f172a !important;
+      }
+
       body {
         font-family: "Inter", "Hind Siliguri", sans-serif;
         background-color: var(--color-canvas);
@@ -655,18 +706,6 @@
         animation: none;
       }
 
-      @media print {
-        html[data-theme="dark"] #receipt-section,
-        html[data-theme="dark"] #receipt-section * {
-          color: #0f172a !important;
-          background-color: transparent !important;
-          border-color: #e2e8f0 !important;
-        }
-
-        html[data-theme="dark"] #receipt-section .receipt-paper {
-          background-color: #fff !important;
-        }
-      }
     </style>
   </head>
 
