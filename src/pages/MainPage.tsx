@@ -394,6 +394,12 @@ const MainPage: React.FC = () => {
     }
   }, [isAdmin, user?.uid, pendingUpdateRequests.length, activeTab]);
 
+  const navigateToPublicHome = () => {
+    setActiveTabState('search');
+    window.history.replaceState({ tab: 'search' }, '', '/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleAdminLogout = async () => {
     setShowLogoutConfirm(false);
     setLogoutForTenant(false);
@@ -403,24 +409,24 @@ const MainPage: React.FC = () => {
     setEditingReceiptId(null);
     setResult(null);
     setFormData(createInitialFormData());
-    setActiveTab('search');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    localStorage.removeItem(TENANT_SESSION_KEY);
+    setTenantSession(null);
+    navigateToPublicHome();
     await logout();
   };
 
-  const handleTenantLogout = () => {
+  const handleTenantLogout = async () => {
     setShowLogoutConfirm(false);
     setLogoutForTenant(false);
     localStorage.removeItem(TENANT_SESSION_KEY);
     setTenantSession(null);
-    setActiveTabState('tenant-portal');
-    window.history.replaceState({ tab: 'tenant-portal' }, '', '/login');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigateToPublicHome();
+    await logout();
   };
 
   const handleConfirmLogout = async () => {
     if (logoutForTenant) {
-      handleTenantLogout();
+      await handleTenantLogout();
       return;
     }
     await handleAdminLogout();
