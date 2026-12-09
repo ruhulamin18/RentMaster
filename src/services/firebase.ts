@@ -48,7 +48,7 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const signInWithGoogle = async () => {
   try {
-    await authReady;
+    // Preserve the click's transient user activation so desktop browsers can open the popup.
     const result = await signInWithPopup(auth, googleProvider);
     console.log('Google sign-in succeeded', result.user?.email || result.user?.uid);
     return result;
