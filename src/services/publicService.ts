@@ -365,25 +365,21 @@ export const saveTenantDocsToCloud = async (
   ownerId: string,
   flatNo: string,
   docs: { photoUrl?: string; nidUrl?: string; otherDocUrl?: string }
-): Promise<boolean> => {
-  if (!ownerId || !flatNo) return false;
-  try {
-    const docId = getTenantDocsDocId(ownerId, flatNo);
-    const payload: Record<string, any> = {
-      ownerId,
-      flatNo: flatNo.trim(),
-      updatedAt: serverTimestamp(),
-    };
-    if (docs.photoUrl !== undefined) payload.photoUrl = docs.photoUrl;
-    if (docs.nidUrl !== undefined) payload.nidUrl = docs.nidUrl;
-    if (docs.otherDocUrl !== undefined) payload.otherDocUrl = docs.otherDocUrl;
-
-    await setDoc(doc(db, 'tenant_docs', docId), payload, { merge: true });
-    return true;
-  } catch (error) {
-    console.warn('saveTenantDocsToCloud failed:', error);
-    return false;
+): Promise<void> => {
+  if (!ownerId || !flatNo.trim()) {
+    throw new Error('Tenant owner and flat number are required to save documents.');
   }
+  const docId = getTenantDocsDocId(ownerId, flatNo);
+  const payload: Record<string, any> = {
+    ownerId,
+    flatNo: flatNo.trim(),
+    updatedAt: serverTimestamp(),
+  };
+  if (docs.photoUrl !== undefined) payload.photoUrl = docs.photoUrl;
+  if (docs.nidUrl !== undefined) payload.nidUrl = docs.nidUrl;
+  if (docs.otherDocUrl !== undefined) payload.otherDocUrl = docs.otherDocUrl;
+
+  await setDoc(doc(db, 'tenant_docs', docId), payload, { merge: true });
 };
 
 export const subscribeTenantDocsLive = (

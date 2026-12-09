@@ -215,6 +215,10 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
     setDocError(null);
     setUploadingDoc(docType);
     try {
+      const ownerId = session.ownerId || receipts[0]?.ownerId || '';
+      if (!ownerId) {
+        throw new Error('ভাড়াটিয়ার তথ্য পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।');
+      }
       const url = await uploadFileToDrive(
         file,
         session.flatNo,
@@ -227,18 +231,15 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
         nidUrl: docType === 'nid' ? url : nidUrl,
         otherDocUrl: docType === 'other' ? url : otherDocUrl,
       };
+      await saveTenantDocsToCloud(ownerId, session.flatNo, next);
+
       setPhotoUrl(next.photoUrl);
       setNidUrl(next.nidUrl);
       setOtherDocUrl(next.otherDocUrl);
       persistDocs(next);
 
-      const ownerId = session.ownerId || receipts[0]?.ownerId || '';
-      if (ownerId) {
-        await saveTenantDocsToCloud(ownerId, session.flatNo, next);
-      }
-
       if (docType === 'photo') {
-        onUpdateSession({ ...session, ownerId: ownerId || session.ownerId, photoUrl: next.photoUrl });
+        onUpdateSession({ ...session, ownerId, photoUrl: next.photoUrl });
       }
     } catch (err) {
       setDocError(
@@ -262,6 +263,12 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
         nidUrl: docType === 'nid' ? '' : nidUrl,
         otherDocUrl: docType === 'other' ? '' : otherDocUrl,
       };
+      if (session) {
+        const ownerId = session.ownerId || receipts[0]?.ownerId || '';
+        if (ownerId) {
+          await saveTenantDocsToCloud(ownerId, session.flatNo, next);
+        }
+      }
       setPhotoUrl(next.photoUrl);
       setNidUrl(next.nidUrl);
       setOtherDocUrl(next.otherDocUrl);
@@ -269,9 +276,6 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
       if (session) {
         const ownerId = session.ownerId || receipts[0]?.ownerId || '';
-        if (ownerId) {
-          await saveTenantDocsToCloud(ownerId, session.flatNo, next);
-        }
         if (docType === 'photo') {
           onUpdateSession({ ...session, ownerId: ownerId || session.ownerId, photoUrl: '' });
         }

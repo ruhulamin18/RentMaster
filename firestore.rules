@@ -45,6 +45,33 @@ service cloud.firestore {
       }
     }
 
+    function isValidTenantDocs(data) {
+      return data.keys().hasAll(['ownerId', 'flatNo']) &&
+             data.keys().hasOnly([
+               'ownerId',
+               'flatNo',
+               'photoUrl',
+               'nidUrl',
+               'otherDocUrl',
+               'updatedAt'
+             ]) &&
+             data.ownerId is string &&
+             data.ownerId.matches('^[A-Za-z0-9_-]{1,128}$') &&
+             data.flatNo is string &&
+             data.flatNo.size() > 0 &&
+             data.flatNo.size() <= 100 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 2048)) &&
+             (!('nidUrl' in data) || (data.nidUrl is string && data.nidUrl.size() <= 2048)) &&
+             (!('otherDocUrl' in data) || (data.otherDocUrl is string && data.otherDocUrl.size() <= 2048)) &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    match /tenant_docs/{tenantDocId} {
+      allow read: if true;
+      allow create, update: if isValidTenantDocs(request.resource.data) &&
+                            tenantDocId.matches('^' + request.resource.data.ownerId + '_.*$');
+    }
+
     match /{path=**}/receipts/{receiptId} {
       allow read: if true;
     }

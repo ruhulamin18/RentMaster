@@ -198,6 +198,7 @@ const MainPage: React.FC = () => {
   const search = useReceiptSearch();
 
   const userRole: UserRole = isAdmin && user ? 'admin' : tenantSession ? 'tenant' : 'public';
+  const previousRole = useRef<UserRole>(userRole);
 
   // Route protection: redirect unauthorized visitors to Login ('tenant-portal')
   useEffect(() => {
@@ -213,12 +214,15 @@ const MainPage: React.FC = () => {
     }
   }, [isAuthReady, userRole, activeTab]);
 
-  // Redirect Admin to Dashboard upon sign-in if on home/login
+  // Send newly authenticated users to the dashboard for their role.
   useEffect(() => {
-    if (userRole === 'admin' && (activeTab === 'search' || activeTab === 'tenant-portal')) {
-      setActiveTab('admin-dashboard');
+    if (!isAuthReady) return;
+    if (previousRole.current !== userRole) {
+      if (userRole === 'admin') setActiveTab('admin-dashboard');
+      if (userRole === 'tenant') setActiveTab('tenant-portal');
     }
-  }, [userRole]);
+    previousRole.current = userRole;
+  }, [isAuthReady, userRole]);
 
   useEffect(() => {
     if (userRole !== 'admin' || !user?.uid) {
