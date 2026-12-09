@@ -11,6 +11,23 @@ export interface DriveUploadResult {
   error?: string;
 }
 
+export const normalizeDriveFileUrls = (
+  urls: unknown,
+  legacyUrl?: unknown
+): string[] => {
+  const candidates = Array.isArray(urls)
+    ? urls
+    : typeof legacyUrl === 'string'
+    ? [legacyUrl]
+    : [];
+  return [...new Set(
+    candidates
+      .filter((url): url is string => typeof url === 'string')
+      .map((url) => url.trim())
+      .filter(Boolean)
+  )];
+};
+
 const fileToBase64 = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();

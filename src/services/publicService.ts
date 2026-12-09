@@ -9,6 +9,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -26,6 +27,7 @@ import {
 } from '../types';
 import { normalizePhone, normalizeStr } from '../utils/searchHelpers';
 import { getRecordTimestamp } from '../utils/formatters';
+import { normalizeDriveFileUrls } from './driveService';
 
 const toMillis = (ts: any): number => {
   if (!ts) return 0;
@@ -388,12 +390,16 @@ export const getTenantDocsDocId = (ownerId: string, flatNo: string): string =>
 export const saveTenantDocsToCloud = async (
   ownerId: string,
   flatNo: string,
-  docs: { photoUrl?: string; nidUrl?: string; otherDocUrl?: string }
+  docs: {
+    photoUrl?: string;
+    nidUrl?: string;
+    otherDocUrls?: string[];
+    otherDocUrl?: string;
+  }
 ): Promise<void> => {
   if (!ownerId || !flatNo.trim()) {
     throw new Error('Tenant owner and flat number are required to save documents.');
   }
-  const docId = getTenantDocsDocId(ownerId, flatNo);
   const payload: Record<string, any> = {
     ownerId,
     flatNo: flatNo.trim(),
@@ -401,15 +407,90 @@ export const saveTenantDocsToCloud = async (
   };
   if (docs.photoUrl !== undefined) payload.photoUrl = docs.photoUrl;
   if (docs.nidUrl !== undefined) payload.nidUrl = docs.nidUrl;
-  if (docs.otherDocUrl !== undefined) payload.otherDocUrl = docs.otherDocUrl;
+  if (docs.otherDocUrls !== undefined || docs.otherDocUrl !== undefined) {
+    const otherDocUrls = normalizeDriveFileUrls(docs.otherDocUrls, docs.otherDocUrl);
+    payload.otherDocUrls = otherDocUrls;
+    payload.otherDocUrl = otherDocUrls[0] || '';
+  }
 
-  await setDoc(doc(db, 'tenant_docs', docId), payload, { merge: true });
+  const ref = doc(db, 'tenant_docs', getTenantDocsDocId(ownerId, flatNo));
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const existing = snapshot.exists() ? snapshot.data() : {};
+    for (const field of ['photoUrl', 'nidUrl'] as const) {
+      const nextUrl = docs[field];
+      const currentUrl = typeof existing[field] === 'string' ? existing[field] : '';
+      if (nextUrl && currentUrl && nextUrl !== currentUrl) {
+        throw new Error('বর্তমান ফাইলটি ডিলিট করার পর নতুন ফাইল আপলোড করুন।');
+      }
+    }
+    transaction.set(ref, payload, { merge: true });
+  });
 };
+
+const updateTenantOtherDocs = async (
+  ownerId: string,
+  flatNo: string,
+  update: (urls: string[]) => string[],
+  fallbackUrls: string[] = []
+): Promise<string[]> => {
+  if (!ownerId || !flatNo.trim()) {
+    throw new Error('Tenant owner and flat number are required to save documents.');
+  }
+  const ref = doc(db, 'tenant_docs', getTenantDocsDocId(ownerId, flatNo));
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const data = snapshot.exists() ? snapshot.data() : {};
+    const storedUrls = normalizeDriveFileUrls(data.otherDocUrls, data.otherDocUrl);
+    const startingUrls = Array.isArray(data.otherDocUrls)
+      ? storedUrls
+      : normalizeDriveFileUrls(fallbackUrls, data.otherDocUrl);
+    const nextUrls = update(startingUrls);
+    transaction.set(
+      ref,
+      {
+        ownerId,
+        flatNo: flatNo.trim(),
+        otherDocUrls: nextUrls,
+        otherDocUrl: nextUrls[0] || '',
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return nextUrls;
+  });
+};
+
+export const appendTenantOtherDocToCloud = (
+  ownerId: string,
+  flatNo: string,
+  url: string,
+  fallbackUrls: string[] = []
+): Promise<string[]> =>
+  updateTenantOtherDocs(
+    ownerId,
+    flatNo,
+    (urls) => (urls.includes(url) ? urls : [...urls, url]),
+    fallbackUrls
+  );
+
+export const removeTenantOtherDocFromCloud = (
+  ownerId: string,
+  flatNo: string,
+  url: string
+): Promise<string[]> =>
+  updateTenantOtherDocs(ownerId, flatNo, (urls) =>
+    urls.filter((existingUrl) => existingUrl !== url)
+  );
 
 export const subscribeTenantDocsLive = (
   ownerId: string,
   flatNo: string,
-  callback: (docs: { photoUrl: string; nidUrl: string; otherDocUrl: string } | null) => void
+  callback: (docs: {
+    photoUrl: string;
+    nidUrl: string;
+    otherDocUrls: string[];
+  } | null) => void
 ) => {
   if (!ownerId || !flatNo) return () => {};
   const docId = getTenantDocsDocId(ownerId, flatNo);
@@ -424,7 +505,7 @@ export const subscribeTenantDocsLive = (
       callback({
         photoUrl: data.photoUrl || '',
         nidUrl: data.nidUrl || '',
-        otherDocUrl: data.otherDocUrl || '',
+        otherDocUrls: normalizeDriveFileUrls(data.otherDocUrls, data.otherDocUrl),
       });
     },
     (error) => {
@@ -437,6 +518,7 @@ export interface TenantDocsRecord {
   flatNo: string;
   photoUrl?: string;
   nidUrl?: string;
+  otherDocUrls?: string[];
   otherDocUrl?: string;
 }
 
@@ -455,6 +537,7 @@ export const subscribeOwnerTenantDocs = (
             flatNo: String(data.flatNo || ''),
             ...(typeof data.photoUrl === 'string' ? { photoUrl: data.photoUrl } : {}),
             ...(typeof data.nidUrl === 'string' ? { nidUrl: data.nidUrl } : {}),
+            otherDocUrls: normalizeDriveFileUrls(data.otherDocUrls, data.otherDocUrl),
             ...(typeof data.otherDocUrl === 'string'
               ? { otherDocUrl: data.otherDocUrl }
               : {}),
@@ -478,6 +561,7 @@ export const submitTenantUpdateRequest = async (params: {
   requestedMobile: string;
   photoUrl?: string;
   nidUrl?: string;
+  otherDocUrls?: string[];
   otherDocUrl?: string;
   receiptIds?: string[];
 }): Promise<{ submitted: boolean; requestId?: string; permissionDenied?: boolean }> => {
@@ -499,7 +583,11 @@ export const submitTenantUpdateRequest = async (params: {
     }
     if (params.photoUrl) payload.photoUrl = params.photoUrl;
     if (params.nidUrl) payload.nidUrl = params.nidUrl;
-    if (params.otherDocUrl) payload.otherDocUrl = params.otherDocUrl;
+    if (params.otherDocUrls !== undefined || params.otherDocUrl) {
+      const otherDocUrls = normalizeDriveFileUrls(params.otherDocUrls, params.otherDocUrl);
+      payload.otherDocUrls = otherDocUrls;
+      payload.otherDocUrl = otherDocUrls[0] || '';
+    }
 
     const ref = await addDoc(collection(db, 'tenant_update_requests'), payload);
     return { submitted: true, requestId: ref.id };
@@ -556,7 +644,14 @@ export const approveTenantUpdateRequest = async (
   };
   if (request.photoUrl) tenantPayload.photoUrl = request.photoUrl;
   if (request.nidUrl) tenantPayload.nidUrl = request.nidUrl;
-  if (request.otherDocUrl) tenantPayload.otherDocUrl = request.otherDocUrl;
+  if (request.otherDocUrls !== undefined || request.otherDocUrl) {
+    const otherDocUrls = normalizeDriveFileUrls(
+      request.otherDocUrls,
+      request.otherDocUrl
+    );
+    tenantPayload.otherDocUrls = otherDocUrls;
+    tenantPayload.otherDocUrl = otherDocUrls[0] || '';
+  }
 
   let updatedAnyTenantDoc = false;
   if (
@@ -645,10 +740,16 @@ export const approveTenantUpdateRequest = async (
   }
 
   // 3. Sync docs to tenant_docs if included
-  if (request.flatNo && (request.photoUrl || request.nidUrl || request.otherDocUrl)) {
+  if (
+    request.flatNo &&
+    (request.photoUrl || request.nidUrl || request.otherDocUrls !== undefined || request.otherDocUrl)
+  ) {
     await saveTenantDocsToCloud(ownerId, request.flatNo, {
       ...(request.photoUrl ? { photoUrl: request.photoUrl } : {}),
       ...(request.nidUrl ? { nidUrl: request.nidUrl } : {}),
+      ...(request.otherDocUrls !== undefined
+        ? { otherDocUrls: request.otherDocUrls }
+        : {}),
       ...(request.otherDocUrl ? { otherDocUrl: request.otherDocUrl } : {}),
     });
   }

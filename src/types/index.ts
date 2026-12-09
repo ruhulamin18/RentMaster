@@ -23,6 +23,7 @@ export interface Tenant {
   fixedWifi?: number;
   photoUrl?: string;
   nidUrl?: string;
+  otherDocUrls?: string[];
   otherDocUrl?: string;
 }
 
@@ -123,6 +124,7 @@ export interface TenantUpdateRequest {
   requestedMobile: string;
   photoUrl?: string;
   nidUrl?: string;
+  otherDocUrls?: string[];
   otherDocUrl?: string;
   receiptIds?: string[];
   status: 'pending' | 'approved' | 'rejected';

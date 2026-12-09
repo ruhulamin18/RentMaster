@@ -19,13 +19,17 @@ import {
   X,
 } from 'lucide-react';
 import { Tenant, TenantUpdateRequest } from '../../types';
-import { GOOGLE_DRIVE_FOLDER_URL } from '../../services/driveService';
+import {
+  GOOGLE_DRIVE_FOLDER_URL,
+  normalizeDriveFileUrls,
+} from '../../services/driveService';
 import { formatCurrency, toBengaliDigits } from '../../utils/formatters';
 import { AdminRestrictedCard } from '../dashboard/AdminRestrictedCard';
 import { TenantFormModal } from './TenantFormModal';
 
 interface TenantDirectoryProps {
   isAdmin: boolean;
+  ownerId: string;
   tenants: Tenant[];
   driveScriptUrl?: string;
   updateRequests?: TenantUpdateRequest[];
@@ -38,6 +42,7 @@ interface TenantDirectoryProps {
 
 export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
   isAdmin,
+  ownerId,
   tenants,
   driveScriptUrl,
   updateRequests = [],
@@ -126,6 +131,10 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
               const isBusy = processingRequestId === req.id;
               const isNameChanged = req.requestedName.trim() !== req.currentName.trim();
               const isMobileChanged = req.requestedMobile.trim() !== req.currentMobile.trim();
+              const otherDocUrls = normalizeDriveFileUrls(
+                req.otherDocUrls,
+                req.otherDocUrl
+              );
               return (
                 <div
                   key={req.id}
@@ -158,7 +167,7 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                       </div>
                     )}
 
-                    {(req.photoUrl || req.nidUrl || req.otherDocUrl) && (
+                    {(req.photoUrl || req.nidUrl || otherDocUrls.length > 0) && (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         {req.photoUrl && (
                           <a
@@ -182,17 +191,18 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                             <span>NID</span>
                           </a>
                         )}
-                        {req.otherDocUrl && (
+                        {otherDocUrls.map((url, index) => (
                           <a
-                            href={req.otherDocUrl}
+                            key={`${url}-${index}`}
+                            href={url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold"
                           >
                             <FileText className="w-3 h-3 text-emerald-600" />
-                            <span>অন্যান্য</span>
+                            <span>অন্যান্য {index + 1}</span>
                           </a>
-                        )}
+                        ))}
                       </div>
                     )}
                   </div>
@@ -342,7 +352,12 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
           <>
             {/* Mobile View: Clean Stacked Cards */}
             <div className="block md:hidden divide-y divide-[#E2E8F0]">
-              {sortedAndFilteredTenants.map((tenant) => (
+              {sortedAndFilteredTenants.map((tenant) => {
+                const otherDocUrls = normalizeDriveFileUrls(
+                  tenant.otherDocUrls,
+                  tenant.otherDocUrl
+                );
+                return (
                 <div key={tenant.id} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
@@ -426,21 +441,23 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                           <span>NID</span>
                         </a>
                       )}
-                      {tenant.otherDocUrl && (
+                      {otherDocUrls.map((url, index) => (
                         <a
-                          href={tenant.otherDocUrl}
+                          key={`${url}-${index}`}
+                          href={url}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 bg-emerald-50 text-[#047857] border border-emerald-200 px-2.5 py-1 rounded-lg"
                         >
                           <FileText className="w-3 h-3" strokeWidth={2} />
-                          <span>অন্যান্য</span>
+                          <span>অন্যান্য {index + 1}</span>
                         </a>
-                      )}
+                      ))}
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Desktop & Tablet View: Clean SaaS Table */}
@@ -525,18 +542,27 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                               <span>NID</span>
                             </a>
                           )}
-                          {tenant.otherDocUrl && (
+                          {normalizeDriveFileUrls(
+                            tenant.otherDocUrls,
+                            tenant.otherDocUrl
+                          ).map((url, index) => (
                             <a
-                              href={tenant.otherDocUrl}
+                              key={`${url}-${index}`}
+                              href={url}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[#047857] text-xs font-semibold transition-colors"
                             >
                               <FileText className="w-3.5 h-3.5" strokeWidth={1.75} />
-                              <span>অন্যান্য</span>
+                              <span>অন্যান্য {index + 1}</span>
                             </a>
-                          )}
-                          {!tenant.photoUrl && !tenant.nidUrl && !tenant.otherDocUrl && (
+                          ))}
+                          {!tenant.photoUrl &&
+                            !tenant.nidUrl &&
+                            normalizeDriveFileUrls(
+                              tenant.otherDocUrls,
+                              tenant.otherDocUrl
+                            ).length === 0 && (
                             <span className="text-xs text-slate-400">—</span>
                           )}
                         </div>
@@ -575,6 +601,7 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
       <TenantFormModal
         isOpen={Boolean(editingTenant || isAdding)}
         editingTenant={editingTenant}
+        ownerId={ownerId}
         driveScriptUrl={driveScriptUrl}
         onClose={() => {
           setEditingTenant(null);

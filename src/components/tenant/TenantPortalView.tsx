@@ -34,8 +34,10 @@ import {
 } from '../../types';
 import {
   createComplaint,
+  appendTenantOtherDocToCloud,
   fetchTenantReceipts,
   fetchTenantReceiptsByTenantId,
+  removeTenantOtherDocFromCloud,
   saveTenantDocsToCloud,
   subscribePublicBuildingProfile,
   subscribeTenantComplaints,
@@ -48,6 +50,7 @@ import {
   deleteFileFromDrive,
   extractDriveFileId,
   getDriveImagePreviewUrl,
+  normalizeDriveFileUrls,
   uploadFileToDrive,
 } from '../../services/driveService';
 import { cleanPhoneNumber, formatCurrency } from '../../utils/formatters';
@@ -122,7 +125,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   const [photoUrl, setPhotoUrl] = useState('');
   const [photoLoadError, setPhotoLoadError] = useState(false);
   const [nidUrl, setNidUrl] = useState('');
-  const [otherDocUrl, setOtherDocUrl] = useState('');
+  const [otherDocUrls, setOtherDocUrls] = useState<string[]>([]);
   const [uploadingDoc, setUploadingDoc] = useState<DocType | null>(null);
   const [deletingDoc, setDeletingDoc] = useState<DocType | null>(null);
   const [docPendingDelete, setDocPendingDelete] = useState<{
@@ -168,7 +171,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
     if (!docsStorageKey) {
       setPhotoUrl('');
       setNidUrl('');
-      setOtherDocUrl('');
+      setOtherDocUrls([]);
       return;
     }
     try {
@@ -177,7 +180,9 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
         const parsed = JSON.parse(saved);
         setPhotoUrl(parsed.photoUrl || '');
         setNidUrl(parsed.nidUrl || '');
-        setOtherDocUrl(parsed.otherDocUrl || '');
+        setOtherDocUrls(
+          normalizeDriveFileUrls(parsed.otherDocUrls, parsed.otherDocUrl)
+        );
       }
     } catch (err) {
       console.warn('Could not read saved tenant docs:', err);
@@ -187,7 +192,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   const persistDocs = (next: {
     photoUrl: string;
     nidUrl: string;
-    otherDocUrl: string;
+    otherDocUrls: string[];
   }) => {
     if (!docsStorageKey) return;
     try {
@@ -205,9 +210,35 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
     e: React.ChangeEvent<HTMLInputElement>,
     docType: DocType
   ) => {
-    const file = e.target.files?.[0];
+    const files: File[] = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
-    if (!file || !session) return;
+    if (files.length === 0 || !session) return;
+
+    if (docType !== 'other' && files.length > 1) {
+      setDocError('প্রোফাইল ছবি ও NID-এর জন্য একবারে একটি ফাইল নির্বাচন করুন।');
+      return;
+    }
+
+    if ((docType === 'photo' && photoUrl) || (docType === 'nid' && nidUrl)) {
+      setDocError('নতুন ফাইল আপলোডের আগে বর্তমান ফাইলটি ডিলিট করুন।');
+      return;
+    }
+
+    const invalidFile = files.find((file) => {
+      const isImage =
+        file.type.startsWith('image/') ||
+        /\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|webp)$/i.test(file.name);
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      return docType === 'photo' ? !isImage : !isImage && !isPdf;
+    });
+    if (invalidFile) {
+      setDocError(
+        docType === 'photo'
+          ? 'প্রোফাইল ছবির জন্য শুধু image ফাইল আপলোড করুন।'
+          : 'শুধু image অথবা PDF ফাইল আপলোড করুন।'
+      );
+      return;
+    }
 
     setDocError(null);
     setUploadingDoc(docType);
@@ -216,27 +247,46 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       if (!ownerId) {
         throw new Error('ভাড়াটিয়ার তথ্য পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।');
       }
-      const url = await uploadFileToDrive(
-        file,
-        session.flatNo,
-        session.tenantName,
-        docType,
-        activeScriptUrl
-      );
-      const next = {
-        photoUrl: docType === 'photo' ? url : photoUrl,
-        nidUrl: docType === 'nid' ? url : nidUrl,
-        otherDocUrl: docType === 'other' ? url : otherDocUrl,
-      };
-      await saveTenantDocsToCloud(ownerId, session.flatNo, next);
+      let nextPhotoUrl = photoUrl;
+      let nextNidUrl = nidUrl;
+      let nextOtherDocUrls = [...otherDocUrls];
+      for (const file of files) {
+        const url = await uploadFileToDrive(
+          file,
+          session.flatNo,
+          session.tenantName,
+          docType,
+          activeScriptUrl
+        );
+        if (docType === 'photo') {
+          nextPhotoUrl = url;
+          await saveTenantDocsToCloud(ownerId, session.flatNo, { photoUrl: url });
+        } else if (docType === 'nid') {
+          nextNidUrl = url;
+          await saveTenantDocsToCloud(ownerId, session.flatNo, { nidUrl: url });
+        } else {
+          nextOtherDocUrls = await appendTenantOtherDocToCloud(
+            ownerId,
+            session.flatNo,
+            url,
+            nextOtherDocUrls
+          );
+        }
 
-      setPhotoUrl(next.photoUrl);
-      setNidUrl(next.nidUrl);
-      setOtherDocUrl(next.otherDocUrl);
-      persistDocs(next);
+        const next = {
+          photoUrl: nextPhotoUrl,
+          nidUrl: nextNidUrl,
+          otherDocUrls: nextOtherDocUrls,
+        };
 
-      if (docType === 'photo') {
-        onUpdateSession({ ...session, ownerId, photoUrl: next.photoUrl });
+        setPhotoUrl(next.photoUrl);
+        setNidUrl(next.nidUrl);
+        setOtherDocUrls(next.otherDocUrls);
+        persistDocs(next);
+
+        if (docType === 'photo') {
+          onUpdateSession({ ...session, ownerId, photoUrl: next.photoUrl });
+        }
       }
     } catch (err) {
       setDocError(
@@ -255,20 +305,30 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
     setDeletingDoc(docType);
     try {
       await deleteFileFromDrive(currentUrl, activeScriptUrl);
+      let nextOtherDocUrls = otherDocUrls;
+      const ownerId = session?.ownerId || receipts[0]?.ownerId || '';
+      if (docType === 'other') {
+        nextOtherDocUrls = session && ownerId
+          ? await removeTenantOtherDocFromCloud(ownerId, session.flatNo, currentUrl)
+          : otherDocUrls.filter((url) => url !== currentUrl);
+      }
       const next = {
         photoUrl: docType === 'photo' ? '' : photoUrl,
         nidUrl: docType === 'nid' ? '' : nidUrl,
-        otherDocUrl: docType === 'other' ? '' : otherDocUrl,
+        otherDocUrls: nextOtherDocUrls,
       };
       if (session) {
-        const ownerId = session.ownerId || receipts[0]?.ownerId || '';
-        if (ownerId) {
-          await saveTenantDocsToCloud(ownerId, session.flatNo, next);
+        if (ownerId && docType !== 'other') {
+          if (docType === 'photo') {
+            await saveTenantDocsToCloud(ownerId, session.flatNo, { photoUrl: '' });
+          } else {
+            await saveTenantDocsToCloud(ownerId, session.flatNo, { nidUrl: '' });
+          }
         }
       }
       setPhotoUrl(next.photoUrl);
       setNidUrl(next.nidUrl);
-      setOtherDocUrl(next.otherDocUrl);
+      setOtherDocUrls(next.otherDocUrls);
       persistDocs(next);
 
       if (session) {
@@ -348,7 +408,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
           if (!active || !cloudDocs) return;
           setPhotoUrl(cloudDocs.photoUrl);
           setNidUrl(cloudDocs.nidUrl);
-          setOtherDocUrl(cloudDocs.otherDocUrl);
+          setOtherDocUrls(cloudDocs.otherDocUrls);
           persistDocs(cloudDocs);
           if ((cloudDocs.photoUrl || '') !== (session.photoUrl || '')) {
             onUpdateSession({
@@ -553,9 +613,6 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
         currentMobile: session.mobile,
         requestedName: trimmedName,
         requestedMobile: trimmedMobile,
-        photoUrl,
-        nidUrl,
-        otherDocUrl,
         receiptIds,
       });
 
@@ -604,9 +661,124 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       title: 'অন্যান্য (Image/PDF)',
       icon: FileText,
       accept: 'image/*,.pdf',
-      value: otherDocUrl,
+      value: otherDocUrls,
     },
   ] as const;
+
+  const renderDocumentCard = (docItem: (typeof docItems)[number]) => {
+    const Icon = docItem.icon;
+    const isMultiple = docItem.type === 'other';
+    const fileUrls = Array.isArray(docItem.value)
+      ? docItem.value
+      : docItem.value
+      ? [docItem.value]
+      : [];
+    const isUploading = uploadingDoc === docItem.type;
+    const isDeleting = deletingDoc === docItem.type;
+
+    return (
+      <div
+        key={docItem.type}
+        className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5 truncate">
+            <Icon className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{docItem.title}</span>
+          </span>
+        </div>
+
+        {fileUrls.map((url, index) => (
+          <div
+            key={`${url}-${index}`}
+            className="min-h-[42px] rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-2 flex items-center justify-between gap-2"
+          >
+            <span className="text-[11px] font-semibold text-emerald-800 truncate">
+              {isMultiple ? `${index + 1}. ` : ''}
+              {docItem.shortTitle}
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  setPreviewDoc({
+                    title: `${docItem.title}${isMultiple ? ` ${index + 1}` : ''}`,
+                    url,
+                  })
+                }
+                className="min-h-[32px] px-2 rounded-md text-emerald-800 hover:bg-emerald-100 text-[11px] font-semibold flex items-center gap-1"
+              >
+                <Eye className="w-3.5 h-3.5" strokeWidth={2} />
+                <span>দেখুন</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDocPendingDelete({
+                    type: docItem.type,
+                    title: `${docItem.title}${isMultiple ? ` ${index + 1}` : ''}`,
+                    url,
+                  })
+                }
+                disabled={isDeleting}
+                aria-label={`${docItem.title} ${isMultiple ? index + 1 : ''} মুছুন`}
+                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
+              >
+                {isDeleting ? (
+                  <span className="w-3.5 h-3.5 border-2 border-rose-600 border-t-transparent rounded-full animate-spin block" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                )}
+              </button>
+            </div>
+          </div>
+        ))}
+
+        {isUploading && (
+          <div className="min-h-[44px] rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-2 flex flex-col justify-center gap-1.5">
+            <span className="text-[11px] font-semibold text-emerald-700 text-center">
+              আপলোড হচ্ছে...
+            </span>
+            <div className="w-full h-1.5 bg-emerald-200 rounded-full overflow-hidden">
+              <motion.div
+                className="h-full w-1/2 bg-emerald-600 rounded-full"
+                initial={{ x: '-100%' }}
+                animate={{ x: '220%' }}
+                transition={{ repeat: Infinity, duration: 1.15, ease: 'easeInOut' }}
+              />
+            </div>
+          </div>
+        )}
+
+        {!isUploading && (isMultiple || fileUrls.length === 0) && (
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="min-h-[40px] rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors">
+              <Upload className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={1.75} />
+              <span>ফাইল</span>
+              <input
+                type="file"
+                accept={docItem.accept}
+                multiple={isMultiple}
+                onChange={(e) => handleTenantFileUpload(e, docItem.type)}
+                className="hidden"
+              />
+            </label>
+            <label className="min-h-[40px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors">
+              <Camera className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+              <span>ক্যামেরা</span>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => handleTenantFileUpload(e, docItem.type)}
+                className="hidden"
+              />
+            </label>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // Login View
   if (!session) {
@@ -1327,97 +1499,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {docItems.map((docItem) => {
-                  const Icon = docItem.icon;
-                  const isUploading = uploadingDoc === docItem.type;
-                  const isDeleting = deletingDoc === docItem.type;
-
-                  return (
-                    <div
-                      key={docItem.type}
-                      className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5 truncate">
-                          <Icon className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={1.75} />
-                          <span className="truncate">{docItem.title}</span>
-                        </span>
-                        {docItem.value && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDocPendingDelete({
-                                type: docItem.type,
-                                title: docItem.title,
-                                url: docItem.value,
-                              })
-                            }
-                            disabled={isDeleting}
-                            aria-label={`${docItem.title} মুছুন`}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 disabled:opacity-50"
-                          >
-                            {isDeleting ? (
-                              <span className="w-3.5 h-3.5 border-2 border-rose-600 border-t-transparent rounded-full animate-spin block" />
-                            ) : (
-                              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                            )}
-                          </button>
-                        )}
-                      </div>
-
-                      {isUploading ? (
-                        <div className="min-h-[44px] rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-2 flex flex-col justify-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-emerald-700 text-center">
-                            আপলোড হচ্ছে...
-                          </span>
-                          <div className="w-full h-1.5 bg-emerald-200 rounded-full overflow-hidden">
-                            <motion.div
-                              className="h-full w-1/2 bg-emerald-600 rounded-full"
-                              initial={{ x: '-100%' }}
-                              animate={{ x: '220%' }}
-                              transition={{ repeat: Infinity, duration: 1.15, ease: 'easeInOut' }}
-                            />
-                          </div>
-                        </div>
-                      ) : docItem.value ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPreviewDoc({ title: docItem.title, url: docItem.value })
-                          }
-                          className="min-h-[42px] w-full rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-                          <span>প্রিভিউ দেখুন</span>
-                        </button>
-                      ) : (
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <label className="min-h-[40px] rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors">
-                            <Upload className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={1.75} />
-                            <span>ফাইল</span>
-                            <input
-                              type="file"
-                              accept={docItem.accept}
-                              onChange={(e) => handleTenantFileUpload(e, docItem.type)}
-                              className="hidden"
-                            />
-                          </label>
-                          <label className="min-h-[40px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors">
-                            <Camera className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                            <span>ক্যামেরা</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              capture="environment"
-                              onChange={(e) => handleTenantFileUpload(e, docItem.type)}
-                              className="hidden"
-                            />
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {docItems.map(renderDocumentCard)}
               </div>
             </div>
           </div>
@@ -1634,97 +1716,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {docItems.map((docItem) => {
-                    const Icon = docItem.icon;
-                    const isUploading = uploadingDoc === docItem.type;
-                    const isDeleting = deletingDoc === docItem.type;
-
-                    return (
-                      <div
-                        key={docItem.type}
-                        className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5 truncate">
-                            <Icon className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={1.75} />
-                            <span className="truncate">{docItem.title}</span>
-                          </span>
-                          {docItem.value && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDocPendingDelete({
-                                  type: docItem.type,
-                                  title: docItem.title,
-                                  url: docItem.value,
-                                })
-                              }
-                              disabled={isDeleting}
-                              aria-label={`${docItem.title} মুছুন`}
-                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 disabled:opacity-50"
-                            >
-                              {isDeleting ? (
-                                <span className="w-3.5 h-3.5 border-2 border-rose-600 border-t-transparent rounded-full animate-spin block" />
-                              ) : (
-                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                              )}
-                            </button>
-                          )}
-                        </div>
-
-                        {isUploading ? (
-                          <div className="min-h-[44px] rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-2 flex flex-col justify-center gap-1.5">
-                            <span className="text-[11px] font-semibold text-emerald-700 text-center">
-                              আপলোড হচ্ছে...
-                            </span>
-                            <div className="w-full h-1.5 bg-emerald-200 rounded-full overflow-hidden">
-                              <motion.div
-                                className="h-full w-1/2 bg-emerald-600 rounded-full"
-                                initial={{ x: '-100%' }}
-                                animate={{ x: '220%' }}
-                                transition={{ repeat: Infinity, duration: 1.15, ease: 'easeInOut' }}
-                              />
-                            </div>
-                          </div>
-                        ) : docItem.value ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPreviewDoc({ title: docItem.title, url: docItem.value })
-                            }
-                            className="min-h-[42px] w-full rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-                            <span>প্রিভিউ দেখুন</span>
-                          </button>
-                        ) : (
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <label className="min-h-[40px] rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors">
-                              <Upload className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={1.75} />
-                              <span>ফাইল</span>
-                              <input
-                                type="file"
-                                accept={docItem.accept}
-                                onChange={(e) => handleTenantFileUpload(e, docItem.type)}
-                                className="hidden"
-                              />
-                            </label>
-                            <label className="min-h-[40px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors">
-                              <Camera className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                              <span>ক্যামেরা</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                onChange={(e) => handleTenantFileUpload(e, docItem.type)}
-                                className="hidden"
-                              />
-                            </label>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                  {docItems.map(renderDocumentCard)}
                 </div>
               </div>
             </div>

@@ -52,6 +52,7 @@ service cloud.firestore {
                'flatNo',
                'photoUrl',
                'nidUrl',
+               'otherDocUrls',
                'otherDocUrl',
                'updatedAt'
              ]) &&
@@ -62,6 +63,7 @@ service cloud.firestore {
              data.flatNo.size() <= 100 &&
              (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 2048)) &&
              (!('nidUrl' in data) || (data.nidUrl is string && data.nidUrl.size() <= 2048)) &&
+             (!('otherDocUrls' in data) || data.otherDocUrls is list) &&
              (!('otherDocUrl' in data) || (data.otherDocUrl is string && data.otherDocUrl.size() <= 2048)) &&
              (!('updatedAt' in data) || data.updatedAt is timestamp);
     }

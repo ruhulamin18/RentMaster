@@ -12,14 +12,21 @@ import { Tenant } from '../../types';
 import {
   DEFAULT_DRIVE_SCRIPT_URL,
   deleteFileFromDrive,
+  normalizeDriveFileUrls,
   uploadFileToDrive,
 } from '../../services/driveService';
+import {
+  appendTenantOtherDocToCloud,
+  removeTenantOtherDocFromCloud,
+  saveTenantDocsToCloud,
+} from '../../services/publicService';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { DocType, DocumentUploadCard } from '../common/DocumentUploadCard';
 
 interface TenantFormModalProps {
   isOpen: boolean;
   editingTenant: Tenant | null;
+  ownerId: string;
   driveScriptUrl?: string;
   onClose: () => void;
   onSave: (tenant: Tenant) => Promise<void> | void;
@@ -28,6 +35,7 @@ interface TenantFormModalProps {
 export const TenantFormModal: React.FC<TenantFormModalProps> = ({
   isOpen,
   editingTenant,
+  ownerId,
   driveScriptUrl,
   onClose,
   onSave,
@@ -36,7 +44,8 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
 
   const [photoUrl, setPhotoUrl] = useState('');
   const [nidUrl, setNidUrl] = useState('');
-  const [otherDocUrl, setOtherDocUrl] = useState('');
+  const [otherDocUrls, setOtherDocUrls] = useState<string[]>([]);
+  const [otherDocUrlInput, setOtherDocUrlInput] = useState('');
   const [flatNoVal, setFlatNoVal] = useState('');
   const [nameVal, setNameVal] = useState('');
 
@@ -53,7 +62,10 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     if (isOpen) {
       setPhotoUrl(editingTenant?.photoUrl || '');
       setNidUrl(editingTenant?.nidUrl || '');
-      setOtherDocUrl(editingTenant?.otherDocUrl || '');
+      setOtherDocUrls(
+        normalizeDriveFileUrls(editingTenant?.otherDocUrls, editingTenant?.otherDocUrl)
+      );
+      setOtherDocUrlInput('');
       setFlatNoVal(editingTenant?.flatNo || '');
       setNameVal(editingTenant?.name || '');
       setUploadError(null);
@@ -73,9 +85,22 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     setDeletingDoc(docType);
     try {
       await deleteFileFromDrive(currentUrl, activeScriptUrl);
-      if (docType === 'photo') setPhotoUrl('');
-      else if (docType === 'nid') setNidUrl('');
-      else setOtherDocUrl('');
+      if (docType === 'photo') {
+        if (editingTenant) {
+          await saveTenantDocsToCloud(ownerId, flatNoVal, { photoUrl: '' });
+        }
+        setPhotoUrl('');
+      } else if (docType === 'nid') {
+        if (editingTenant) {
+          await saveTenantDocsToCloud(ownerId, flatNoVal, { nidUrl: '' });
+        }
+        setNidUrl('');
+      } else {
+        const nextOtherDocUrls = editingTenant
+          ? await removeTenantOtherDocFromCloud(ownerId, flatNoVal, currentUrl)
+          : otherDocUrls.filter((url) => url !== currentUrl);
+        setOtherDocUrls(nextOtherDocUrls);
+      }
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : 'Google Drive থেকে ডিলিট করতে সমস্যা হয়েছে।'
@@ -89,24 +114,75 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     e: React.ChangeEvent<HTMLInputElement>,
     docType: DocType
   ) => {
-    const file = e.target.files?.[0];
+    const files: File[] = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
+
+    if (docType !== 'other' && files.length > 1) {
+      setUploadError('প্রোফাইল ছবি ও NID-এর জন্য একবারে একটি ফাইল নির্বাচন করুন।');
+      return;
+    }
+
+    if ((docType === 'photo' && photoUrl) || (docType === 'nid' && nidUrl)) {
+      setUploadError('নতুন ফাইল আপলোডের আগে বর্তমান ফাইলটি ডিলিট করুন।');
+      return;
+    }
+
+    const invalidFile = files.find((file) => {
+      const isImage =
+        file.type.startsWith('image/') ||
+        /\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|webp)$/i.test(file.name);
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      return docType === 'photo' ? !isImage : !isImage && !isPdf;
+    });
+    if (invalidFile) {
+      setUploadError(
+        docType === 'photo'
+          ? 'প্রোফাইল ছবির জন্য শুধু image ফাইল আপলোড করুন।'
+          : 'শুধু image অথবা PDF ফাইল আপলোড করুন।'
+      );
+      return;
+    }
 
     setUploadError(null);
     setUploadingDoc(docType);
 
     try {
-      const url = await uploadFileToDrive(
-        file,
-        flatNoVal,
-        nameVal,
-        docType,
-        activeScriptUrl
-      );
-      if (docType === 'photo') setPhotoUrl(url);
-      else if (docType === 'nid') setNidUrl(url);
-      else setOtherDocUrl(url);
+      if (!flatNoVal.trim() || !nameVal.trim()) {
+        throw new Error('ডকুমেন্ট আপলোডের আগে ফ্ল্যাট নম্বর ও ভাড়াটিয়ার নাম দিন।');
+      }
+
+      let nextOtherDocUrls = [...otherDocUrls];
+      for (const file of files) {
+        const url = await uploadFileToDrive(
+          file,
+          flatNoVal,
+          nameVal,
+          docType,
+          activeScriptUrl
+        );
+        if (docType === 'photo') {
+          if (editingTenant) {
+            await saveTenantDocsToCloud(ownerId, flatNoVal, { photoUrl: url });
+          }
+          setPhotoUrl(url);
+        } else if (docType === 'nid') {
+          if (editingTenant) {
+            await saveTenantDocsToCloud(ownerId, flatNoVal, { nidUrl: url });
+          }
+          setNidUrl(url);
+        } else {
+          nextOtherDocUrls = editingTenant
+            ? await appendTenantOtherDocToCloud(
+                ownerId,
+                flatNoVal,
+                url,
+                nextOtherDocUrls
+              )
+            : [...nextOtherDocUrls, url];
+          setOtherDocUrls(nextOtherDocUrls);
+        }
+      }
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : 'Google Drive-এ আপলোড করতে সমস্যা হয়েছে।'
@@ -114,6 +190,41 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     } finally {
       setUploadingDoc(null);
     }
+  };
+
+  const handleAddOtherDocUrl = async () => {
+    const url = otherDocUrlInput.trim();
+    if (!url) return;
+    try {
+      new URL(url);
+    } catch {
+      setUploadError('একটি সঠিক ডকুমেন্ট URL লিখুন।');
+      return;
+    }
+    if (otherDocUrls.includes(url)) {
+      setUploadError('এই ডকুমেন্ট লিংকটি ইতিমধ্যে যোগ করা হয়েছে।');
+      return;
+    }
+
+    let nextOtherDocUrls = [...otherDocUrls, url];
+    if (editingTenant) {
+      try {
+        nextOtherDocUrls = await appendTenantOtherDocToCloud(
+          ownerId,
+          flatNoVal,
+          url,
+          otherDocUrls
+        );
+      } catch (err) {
+        setUploadError(
+          err instanceof Error ? err.message : 'ডকুমেন্ট লিংক সংরক্ষণ করতে সমস্যা হয়েছে।'
+        );
+        return;
+      }
+    }
+    setOtherDocUrls(nextOtherDocUrls);
+    setOtherDocUrlInput('');
+    setUploadError(null);
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -142,11 +253,20 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       fixedWifi,
       photoUrl: photoUrl.trim() || undefined,
       nidUrl: nidUrl.trim() || undefined,
-      otherDocUrl: otherDocUrl.trim() || undefined,
+      otherDocUrls,
+      otherDocUrl: otherDocUrls[0] || undefined,
     };
 
-    await onSave(updated);
-    onClose();
+    try {
+      await onSave(updated);
+      onClose();
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : 'ভাড়াটিয়ার তথ্য সংরক্ষণ করতে সমস্যা হয়েছে।'
+      );
+    }
   };
 
   const isAnyUploading = uploadingDoc !== null || deletingDoc !== null;
@@ -314,8 +434,8 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
                 isDeleting={deletingDoc === 'photo'}
                 placeholder="অথবা ছবির Drive লিংক..."
                 onChangeUrl={setPhotoUrl}
-                onDeleteFile={() =>
-                  setDocPendingDelete({ type: 'photo', title: 'ভাড়াটিয়ার ছবি', url: photoUrl })
+                onDeleteFile={(url) =>
+                  setDocPendingDelete({ type: 'photo', title: 'ভাড়াটিয়ার ছবি', url })
                 }
                 onSelectFile={(e) => handleFileUpload(e, 'photo')}
               />
@@ -329,8 +449,8 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
                 isDeleting={deletingDoc === 'nid'}
                 placeholder="অথবা NID Drive লিংক..."
                 onChangeUrl={setNidUrl}
-                onDeleteFile={() =>
-                  setDocPendingDelete({ type: 'nid', title: 'NID / পরিচয়পত্র', url: nidUrl })
+                onDeleteFile={(url) =>
+                  setDocPendingDelete({ type: 'nid', title: 'NID / পরিচয়পত্র', url })
                 }
                 onSelectFile={(e) => handleFileUpload(e, 'nid')}
               />
@@ -339,17 +459,16 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
                 title="অন্যান্য (Image/PDF)"
                 icon={FileText}
                 accept="image/*,.pdf"
-                value={otherDocUrl}
+                value={otherDocUrls}
+                isMultiple
                 isUploading={uploadingDoc === 'other'}
                 isDeleting={deletingDoc === 'other'}
                 placeholder="অথবা Drive লিংক দিন..."
-                onChangeUrl={setOtherDocUrl}
-                onDeleteFile={() =>
-                  setDocPendingDelete({
-                    type: 'other',
-                    title: 'অন্যান্য ডকুমেন্ট',
-                    url: otherDocUrl,
-                  })
+                urlInputValue={otherDocUrlInput}
+                onChangeUrl={setOtherDocUrlInput}
+                onAddUrl={handleAddOtherDocUrl}
+                onDeleteFile={(url) =>
+                  setDocPendingDelete({ type: 'other', title: 'অন্যান্য ডকুমেন্ট', url })
                 }
                 onSelectFile={(e) => handleFileUpload(e, 'other')}
               />

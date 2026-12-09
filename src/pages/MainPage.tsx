@@ -47,7 +47,7 @@ import { AdminDashboard } from '../components/admin/AdminDashboard';
 import { AdminComplaintsManager } from '../components/admin/AdminComplaintsManager';
 import { VacantFlatsManager } from '../components/admin/VacantFlatsManager';
 import { NoticesManager } from '../components/admin/NoticesManager';
-import { deleteFileFromDrive } from '../services/driveService';
+import { deleteFileFromDrive, normalizeDriveFileUrls } from '../services/driveService';
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
 const THEME_STORAGE_KEY = 'rentmaster_theme';
@@ -410,6 +410,7 @@ const MainPage: React.FC = () => {
         ...tenant,
         ...(docs.photoUrl !== undefined ? { photoUrl: docs.photoUrl } : {}),
         ...(docs.nidUrl !== undefined ? { nidUrl: docs.nidUrl } : {}),
+        ...(docs.otherDocUrls !== undefined ? { otherDocUrls: docs.otherDocUrls } : {}),
         ...(docs.otherDocUrl !== undefined ? { otherDocUrl: docs.otherDocUrl } : {}),
       };
     });
@@ -659,7 +660,10 @@ const MainPage: React.FC = () => {
     const docUrls = [
       tenantToDelete.photoUrl,
       tenantToDelete.nidUrl,
-      tenantToDelete.otherDocUrl,
+      ...normalizeDriveFileUrls(
+        tenantToDelete.otherDocUrls,
+        tenantToDelete.otherDocUrl
+      ),
     ].filter((u): u is string => Boolean(u));
 
     if (docUrls.length > 0) {
@@ -813,6 +817,7 @@ const MainPage: React.FC = () => {
             {activeTab === 'tenants' && (
               <TenantDirectory
                 isAdmin={isAdmin}
+                ownerId={user?.uid || ''}
                 tenants={tenantsWithDocuments}
                 driveScriptUrl={landlord.driveUploadScriptUrl}
                 updateRequests={updateRequests}
@@ -831,6 +836,9 @@ const MainPage: React.FC = () => {
                       phone: req.requestedMobile.trim(),
                       ...(req.photoUrl ? { photoUrl: req.photoUrl } : {}),
                       ...(req.nidUrl ? { nidUrl: req.nidUrl } : {}),
+                      ...(req.otherDocUrls !== undefined
+                        ? { otherDocUrls: req.otherDocUrls }
+                        : {}),
                       ...(req.otherDocUrl ? { otherDocUrl: req.otherDocUrl } : {}),
                     });
                   }
@@ -842,10 +850,20 @@ const MainPage: React.FC = () => {
                 onSaveTenant={async (updatedTenant) => {
                   await handleSaveTenant(updatedTenant);
                   if (user?.uid && updatedTenant.flatNo) {
+                    const isExistingTenant = tenants.some(
+                      (tenant) => String(tenant.id) === String(updatedTenant.id)
+                    );
                     await saveTenantDocsToCloud(user.uid, updatedTenant.flatNo, {
                       photoUrl: updatedTenant.photoUrl || '',
                       nidUrl: updatedTenant.nidUrl || '',
-                      otherDocUrl: updatedTenant.otherDocUrl || '',
+                      ...(!isExistingTenant
+                        ? {
+                            otherDocUrls: normalizeDriveFileUrls(
+                              updatedTenant.otherDocUrls,
+                              updatedTenant.otherDocUrl
+                            ),
+                          }
+                        : {}),
                     });
                   }
                 }}
