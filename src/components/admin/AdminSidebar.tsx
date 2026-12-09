@@ -106,7 +106,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             className="flex items-center gap-2.5 min-w-0 cursor-pointer"
           >
             <img
-              src="/image/logo.jpg"
+              src="/image/logo.png"
               alt="RentMaster"
               className="h-8 w-auto object-contain rounded-lg shrink-0"
             />
@@ -160,7 +160,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           className="flex items-center gap-2.5 min-w-0"
         >
           <img
-            src="/image/logo.jpg"
+            src="/image/logo.png"
             alt="RentMaster"
             className="h-8 w-auto object-contain rounded-lg shrink-0"
           />

@@ -16,6 +16,8 @@ import {
   Receipt,
   ScrollText,
   Settings,
+  Sun,
+  Moon,
   User,
   Users,
   Wallet,
@@ -33,6 +35,8 @@ interface HeaderProps {
   user: FirebaseUser | null;
   isAdmin: boolean;
   isSigningIn: boolean;
+  theme: 'light' | 'dark';
+  onToggleTheme: (event: React.MouseEvent<HTMLButtonElement>) => void;
   tenantSession?: TenantSession | null;
   pendingRequestCount?: number;
   pendingComplaintCount?: number;
@@ -129,6 +133,8 @@ export const Header: React.FC<HeaderProps> = ({
   user,
   isAdmin,
   isSigningIn,
+  theme,
+  onToggleTheme,
   tenantSession,
   pendingRequestCount = 0,
   pendingComplaintCount = 0,
@@ -208,7 +214,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
           >
             <img
-              src="/image/logo.jpg"
+              src="/image/logo.png"
               alt="Logo"
               className="h-9 sm:h-10 w-auto object-contain rounded-lg"
             />
@@ -267,6 +273,20 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Unified User Profile Pill / Portal Actions */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            aria-pressed={theme === 'dark'}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            className="w-10 h-10 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+            ) : (
+              <Moon className="w-4 h-4" strokeWidth={1.85} aria-hidden="true" />
+            )}
+          </button>
           {isAuthenticatedAdmin && user ? (
             <button
               type="button"

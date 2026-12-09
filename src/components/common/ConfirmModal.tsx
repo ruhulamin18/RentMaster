@@ -41,7 +41,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="bg-white w-full max-w-sm rounded-2xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 text-center space-y-4"
+        className="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl border border-slate-200 text-center space-y-4"
       >
         <div
           className={`w-14 h-14 ${iconBgClass} rounded-2xl flex items-center justify-center mx-auto shadow-inner`}

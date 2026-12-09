@@ -94,7 +94,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <img
-                src="/image/logo.jpg"
+                src="/image/logo.png"
                 alt="RentMaster"
                 className="h-9 w-auto object-contain rounded-lg shrink-0"
               />

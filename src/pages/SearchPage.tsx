@@ -136,7 +136,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
     <div className="space-y-6 sm:space-y-8">
       {/* Hero Section */}
       <section
-        className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-cover bg-center bg-no-repeat"
+        className="theme-hero relative overflow-hidden rounded-3xl border border-slate-200/80 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/image/bg-hero.jpg')" }}
       >
         <div className="relative z-10 p-6 sm:p-10 lg:p-14 max-w-3xl space-y-6">
@@ -168,7 +168,7 @@ export const SearchPage: React.FC<SearchPageProps> = ({
               ফ্ল্যাট নম্বর, নাম বা মোবাইল নম্বর লিখুন
             </label>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white border border-slate-200 rounded-2xl p-1.5 shadow-sm focus-within:border-[#059669] focus-within:ring-2 focus-within:ring-[#059669]/20 transition-all">
+            <div className="theme-hero-search flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-white border border-slate-200 rounded-2xl p-1.5 shadow-sm focus-within:border-[#059669] focus-within:ring-2 focus-within:ring-[#059669]/20 transition-all">
               <div className="relative flex-1 flex items-center">
                 <Search
                   className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none"

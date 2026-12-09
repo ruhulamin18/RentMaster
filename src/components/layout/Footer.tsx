@@ -53,7 +53,7 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
             className="inline-flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669]"
           >
             <img
-              src="/image/logo.jpg"
+              src="/image/logo.png"
               alt="RentMaster Logo"
               className="h-8 w-auto object-contain rounded-md"
             />
@@ -85,7 +85,7 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
                 className="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
               >
                 <img
-                  src="/image/logo.jpg"
+                  src="/image/logo.png"
                   alt="RentMaster Logo"
                   className="h-11 sm:h-12 w-auto object-contain rounded-lg"
                 />

@@ -743,15 +743,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   return (
     <section className="max-w-5xl mx-auto space-y-6">
       {/* Top Resident Identity Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-800 via-emerald-600 to-teal-600 p-5 sm:p-7 text-white shadow-md">
-        <div
-          className="pointer-events-none absolute -top-16 -right-14 w-56 h-56 rounded-full bg-white/10 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-16 -left-12 w-48 h-48 rounded-full bg-teal-300/15 blur-3xl"
-          aria-hidden="true"
-        />
+      <div className="relative overflow-hidden rounded-2xl bg-[#047857] p-5 sm:p-7 text-white shadow-md">
 
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4 min-w-0">
@@ -797,7 +789,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
                   title="ভেরিফায়েড ভাড়াটিয়া"
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[11px] font-semibold text-white backdrop-blur-sm"
                 >
-                  <BadgeCheck className="w-3.5 h-3.5 text-sky-300 shrink-0" strokeWidth={2.25} aria-hidden="true" />
+                  <BadgeCheck className="w-3.5 h-3.5 text-emerald-100 shrink-0" strokeWidth={2.25} aria-hidden="true" />
                   <span>Verified</span>
                 </span>
               </div>

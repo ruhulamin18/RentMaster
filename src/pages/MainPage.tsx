@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bell } from 'lucide-react';
 import {
@@ -50,6 +50,21 @@ import { NoticesManager } from '../components/admin/NoticesManager';
 import { deleteFileFromDrive } from '../services/driveService';
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
+const THEME_STORAGE_KEY = 'rentmaster_theme';
+type ThemeMode = 'light' | 'dark';
+
+type ThemeViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => void) => { ready: Promise<void> };
+};
+
+const getStoredTheme = (): ThemeMode => {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  } catch (error) {
+    console.warn('Could not read saved theme:', error);
+    return 'light';
+  }
+};
 
 const SETTINGS_TAB_TO_PATH: Record<ProfileSubTab, string> = {
   building: '/admin/settings/building',
@@ -192,6 +207,7 @@ const TrashIcon = () => (
 );
 
 const MainPage: React.FC = () => {
+  const [theme, setTheme] = useState<ThemeMode>(getStoredTheme);
   const [activeTab, setActiveTabState] = useState<Tab>(() =>
     getTabFromPath(window.location.pathname)
   );
@@ -252,6 +268,75 @@ const MainPage: React.FC = () => {
 
   const userRole: UserRole = isAdmin && user ? 'admin' : tenantSession ? 'tenant' : 'public';
   const previousRole = useRef<UserRole>(userRole);
+
+  const applyTheme = (nextTheme: ThemeMode) => {
+    document.documentElement.dataset.theme = nextTheme;
+    document.documentElement.style.colorScheme = nextTheme;
+    setTheme(nextTheme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch (error) {
+      console.warn('Could not save theme preference:', error);
+    }
+  };
+
+  const handleToggleTheme = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    const root = document.documentElement;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const buttonBounds = event.currentTarget.getBoundingClientRect();
+    const clickX = event.detail === 0 ? buttonBounds.left + buttonBounds.width / 2 : event.clientX;
+    const clickY = event.detail === 0 ? buttonBounds.top + buttonBounds.height / 2 : event.clientY;
+    const transitionDocument = document as ThemeViewTransitionDocument;
+    const startViewTransition = transitionDocument.startViewTransition;
+    const radius = Math.ceil(
+      Math.hypot(
+        Math.max(clickX, window.innerWidth - clickX),
+        Math.max(clickY, window.innerHeight - clickY)
+      )
+    );
+
+    if (!reducedMotion) {
+      root.classList.add('theme-transitioning');
+      window.setTimeout(() => root.classList.remove('theme-transitioning'), 450);
+    }
+
+    if (reducedMotion || typeof startViewTransition !== 'function') {
+      applyTheme(nextTheme);
+      return;
+    }
+
+    try {
+      const transition = startViewTransition.call(document, () => applyTheme(nextTheme));
+      void transition.ready
+        .then(() => {
+          root.animate(
+            {
+              clipPath: [
+                `circle(0px at ${clickX}px ${clickY}px)`,
+                `circle(${radius}px at ${clickX}px ${clickY}px)`,
+              ],
+            },
+            {
+              duration: 450,
+              easing: 'ease-in-out',
+              pseudoElement: '::view-transition-new(root)',
+            }
+          );
+        })
+        .catch((error) => {
+          console.warn('Theme view transition could not start:', error);
+        });
+    } catch (error) {
+      console.warn('Theme view transition failed:', error);
+      applyTheme(nextTheme);
+    }
+  };
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
 
   const getPathForTab = (tab: Tab, subTab = settingsSubTab): string => {
     if (tab === 'calculator' && isAdmin) return '/admin/bills';
@@ -612,6 +697,8 @@ const MainPage: React.FC = () => {
         user={user}
         isAdmin={isAdmin}
         isSigningIn={isSigningIn}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
         tenantSession={tenantSession}
         pendingRequestCount={isAdmin ? pendingUpdateRequests.length : 0}
         pendingComplaintCount={isAdmin ? pendingComplaintsCount : 0}

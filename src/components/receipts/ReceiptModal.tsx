@@ -28,9 +28,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="bg-white w-full max-w-sm sm:max-w-lg my-auto max-h-[92vh] rounded-2xl sm:rounded-[2.5rem] shadow-2xl overflow-y-auto no-scrollbar relative"
+        className="bg-white w-full max-w-sm sm:max-w-lg my-auto max-h-[92vh] rounded-2xl shadow-2xl overflow-y-auto no-scrollbar relative"
       >
-        <div className="sticky top-0 right-0 p-3 sm:p-6 flex justify-end z-[110] no-print bg-gradient-to-b from-white via-white/80 to-transparent">
+        <div className="theme-surface-fade sticky top-0 right-0 p-3 sm:p-6 flex justify-end z-[110] no-print bg-gradient-to-b from-white via-white/80 to-transparent">
           <button
             onClick={onClose}
             className="bg-slate-100 p-2 sm:p-3 rounded-xl text-slate-500 hover:bg-rose-500 hover:text-white transition-all shadow-sm"

@@ -46,7 +46,7 @@ export const BillingHistory: React.FC<BillingHistoryProps> = ({
   }, [receipts, tenants]);
 
   return (
-    <div className="bg-white rounded-2xl sm:rounded-[2.5rem] shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-200 overflow-hidden">
+    <div className="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-200 overflow-hidden">
       <div className="p-4 sm:p-8 md:p-10 border-b border-slate-100 flex justify-between items-end bg-slate-50/30">
         <div>
           <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Billing History</h2>
