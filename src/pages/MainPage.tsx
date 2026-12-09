@@ -202,6 +202,7 @@ const MainPage: React.FC = () => {
   const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
   const [receiptToDelete, setReceiptToDelete] = useState<ReceiptRecord | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [logoutForTenant, setLogoutForTenant] = useState(false);
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptRecord | null>(null);
   const [tenantSession, setTenantSession] = useState<TenantSession | null>(getStoredTenantSession);
   const [tenantDocs, setTenantDocs] = useState<TenantDocsRecord[]>([]);
@@ -395,6 +396,7 @@ const MainPage: React.FC = () => {
 
   const handleAdminLogout = async () => {
     setShowLogoutConfirm(false);
+    setLogoutForTenant(false);
     setTenantToDelete(null);
     setReceiptToDelete(null);
     setViewingReceipt(null);
@@ -404,6 +406,24 @@ const MainPage: React.FC = () => {
     setActiveTab('search');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     await logout();
+  };
+
+  const handleTenantLogout = () => {
+    setShowLogoutConfirm(false);
+    setLogoutForTenant(false);
+    localStorage.removeItem(TENANT_SESSION_KEY);
+    setTenantSession(null);
+    setActiveTabState('tenant-portal');
+    window.history.replaceState({ tab: 'tenant-portal' }, '', '/login');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleConfirmLogout = async () => {
+    if (logoutForTenant) {
+      handleTenantLogout();
+      return;
+    }
+    await handleAdminLogout();
   };
 
   const handleReset = () => {
@@ -590,14 +610,13 @@ const MainPage: React.FC = () => {
         pendingRequestCount={isAdmin ? pendingUpdateRequests.length : 0}
         pendingComplaintCount={isAdmin ? pendingComplaintsCount : 0}
         onSignIn={handleSignIn}
-        onRequestLogout={() => setShowLogoutConfirm(true)}
+        onRequestLogout={() => {
+          setLogoutForTenant(false);
+          setShowLogoutConfirm(true);
+        }}
         onTenantLogout={() => {
-          localStorage.removeItem(TENANT_SESSION_KEY);
-          setTenantSession(null);
-          if (TENANT_ONLY_TABS.includes(activeTab) || activeTab === 'tenant-portal') {
-            setActiveTabState('tenant-portal');
-            window.history.replaceState({ tab: 'tenant-portal' }, '', '/login');
-          }
+          setLogoutForTenant(true);
+          setShowLogoutConfirm(true);
         }}
       />
 
@@ -671,7 +690,10 @@ const MainPage: React.FC = () => {
                 activeSubTab={settingsSubTab}
                 onSubTabChange={setSettingsSubTabAndPath}
                 onSignIn={handleSignIn}
-                onRequestLogout={() => setShowLogoutConfirm(true)}
+                onRequestLogout={() => {
+                  setLogoutForTenant(false);
+                  setShowLogoutConfirm(true);
+                }}
                 onSaveLandlord={handleUpdateLandlord}
               />
             )}
@@ -909,10 +931,20 @@ const MainPage: React.FC = () => {
           isOpen={showLogoutConfirm}
           title="লগআউট নিশ্চিতকরণ"
           description={
-            <>
-              আপনি কি আপনার একাউন্ট{' '}
-              <span className="font-extrabold text-slate-900">{user?.email || 'Admin'}</span> থেকে লগআউট করতে চান?
-            </>
+            logoutForTenant ? (
+              <>
+                আপনি কি{' '}
+                <span className="font-extrabold text-slate-900">
+                  {tenantSession?.tenantName || 'ভাড়াটিয়া'} (ফ্ল্যাট {tenantSession?.flatNo || '—'})
+                </span>{' '}
+                থেকে লগআউট করতে চান?
+              </>
+            ) : (
+              <>
+                আপনি কি আপনার একাউন্ট{' '}
+                <span className="font-extrabold text-slate-900">{user?.email || 'Admin'}</span> থেকে লগআউট করতে চান?
+              </>
+            )
           }
           confirmLabel="হ্যাঁ, লগআউট"
           cancelLabel="বাতিল (Cancel)"
@@ -922,8 +954,11 @@ const MainPage: React.FC = () => {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
           }
-          onConfirm={handleAdminLogout}
-          onCancel={() => setShowLogoutConfirm(false)}
+          onConfirm={handleConfirmLogout}
+          onCancel={() => {
+            setShowLogoutConfirm(false);
+            setLogoutForTenant(false);
+          }}
         />
         </main>
 
