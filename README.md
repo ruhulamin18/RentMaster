@@ -57,28 +57,28 @@
 
 ### Application and Build
 
-| Technology | Package / Version |
-| --- | --- |
-| React | `react` `^19.2.3`, `react-dom` `^19.2.3` |
-| TypeScript | `~5.8.2` |
-| Vite | `^6.2.0` |
-| React integration for Vite | `@vitejs/plugin-react` `^5.0.0` |
-| Framer Motion | `framer-motion` `^12.38.0` |
-| Icons | `lucide-react` `^1.85.0` |
-| Receipt image export | `html-to-image` `^1.11.13` |
-| Node type definitions | `@types/node` `^22.14.0` |
+| Technology                 | Package / Version                        |
+| -------------------------- | ---------------------------------------- |
+| React                      | `react` `^19.2.3`, `react-dom` `^19.2.3` |
+| TypeScript                 | `~5.8.2`                                 |
+| Vite                       | `^6.2.0`                                 |
+| React integration for Vite | `@vitejs/plugin-react` `^5.0.0`          |
+| Framer Motion              | `framer-motion` `^12.38.0`               |
+| Icons                      | `lucide-react` `^1.85.0`                 |
+| Receipt image export       | `html-to-image` `^1.11.13`               |
+| Node type definitions      | `@types/node` `^22.14.0`                 |
 
 ### Services and UI
 
-| Area | Implementation |
-| --- | --- |
-| Authentication | Firebase Authentication with Google sign-in |
-| Database | Cloud Firestore |
-| Document storage | Google Drive through a Google Apps Script web app |
-| Styling | Tailwind CSS loaded through the CDN in `index.html`, plus component and page CSS utilities |
-| Fonts | Google Fonts: Inter and Hind Siliguri |
-| Receipt/export support | `html-to-image` (JPG export) |
-| Hosting SPA routing | Vite on local development; Vercel rewrites in `vercel.json` |
+| Area                   | Implementation                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| Authentication         | Firebase Authentication with Google sign-in                                                |
+| Database               | Cloud Firestore                                                                            |
+| Document storage       | Google Drive through a Google Apps Script web app                                          |
+| Styling                | Tailwind CSS loaded through the CDN in `index.html`, plus component and page CSS utilities |
+| Fonts                  | Google Fonts: Inter and Hind Siliguri                                                      |
+| Receipt/export support | `html-to-image` (JPG export)                                                               |
+| Hosting SPA routing    | Vite on local development; Vercel rewrites in `vercel.json`                                |
 
 The project does **not** use Firebase Storage or a separate SQL database. The `api/` directory exists but contains no API implementation.
 
@@ -167,8 +167,8 @@ RentMaster/
 
 Only one environment variable name is referenced by repository code:
 
-| Variable | Purpose |
-| --- | --- |
+| Variable         | Purpose                                                                                                                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GEMINI_API_KEY` | Loaded by `vite.config.ts` with `loadEnv` and exposed to build-time `process.env.API_KEY` and `process.env.GEMINI_API_KEY` aliases. No Gemini runtime integration is currently used by the application. |
 
 Create a local `.env.local` only if you intentionally use this build-time alias:
@@ -281,20 +281,18 @@ npm run preview
 - **Cross-environment persistence:** tenants and receipts are stored in the shared Firestore project/database, so environments use the same data when they are configured with the same Firebase backend. Guest-mode tenants and receipts use `localStorage` and are not cloud-synchronized.
 - **Document persistence:** document metadata and links are stored in Firestore or tenant state, while uploaded file bytes are sent through Apps Script to Google Drive.
 
-## Developed By
+## 👨‍💻 Developed By
 
-**[Your Name / Brand Name]**  
-Developer: **Ruhul Amin**  
+**Ruhul Amin**
 
-- GitHub: [ruhulamin18](https://github.com/ruhulamin18)
-- Project Repository: [ruhulamin18/RentMaster](https://github.com/ruhulamin18/RentMaster)
-- WhatsApp: [+880 1816-648095](https://wa.me/8801816648095)
-- Email: [mdruhulaminridoy18@gmail.com](mailto:mdruhulaminridoy18@gmail.com)
+- **GitHub:** [@ruhulamin18](https://github.com/ruhulamin18)
+- **Repository:** [ruhulamin18/RentMaster](https://github.com/ruhulamin18/RentMaster)
+- **WhatsApp:** [+880 1816-648095](https://wa.me/8801816648095)
+- **Email:** [mdruhulaminridoy18@gmail.com](mailto:mdruhulaminridoy18@gmail.com)
 
-Replace the placeholder above with the official developer or brand name where needed.
+---
 
-## License
+## 📄 License
 
-**Proprietary - All Rights Reserved**  
-
-No project license file or `license` field is specified in `package.json`. Unless the repository owner explicitly adds and publishes another license, treat the source and project as private/proprietary.
+**Proprietary — All Rights Reserved**  
+© 2026 Md. Ruhul Amin. Unauthorized copying, distribution, or commercial use of this software without explicit permission is strictly prohibited.
