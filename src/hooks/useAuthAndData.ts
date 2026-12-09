@@ -3,6 +3,7 @@ import { getRedirectResult, onAuthStateChanged, User } from 'firebase/auth';
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import {
   auth,
+  authReady,
   db,
   getLandlordInfo,
   logout,
@@ -45,9 +46,18 @@ export const useAuthAndData = () => {
     let unsubT: (() => void) | null = null;
     let unsubR: (() => void) | null = null;
     let hasAttemptedSeed = false;
+    let hasInitialAuthState = false;
+    let hasResolvedRedirect = false;
+
+    const markAuthReady = () => {
+      if (hasInitialAuthState && hasResolvedRedirect) {
+        setIsAuthReady(true);
+      }
+    };
 
     const initRedirectSignIn = async () => {
       try {
+        await authReady;
         const redirectResult = await getRedirectResult(auth);
         if (redirectResult?.user) {
           if (!isAdminUser(redirectResult.user)) {
@@ -60,6 +70,7 @@ export const useAuthAndData = () => {
             'Firebase redirect sign-in completed:',
             redirectResult.user.email || redirectResult.user.uid
           );
+          setUser(redirectResult.user);
           setAuthError('');
         }
       } catch (redirectError) {
@@ -70,6 +81,8 @@ export const useAuthAndData = () => {
             : 'Google sign-in failed. Please try again.'
         );
       } finally {
+        hasResolvedRedirect = true;
+        markAuthReady();
         setIsSigningIn(false);
       }
     };
@@ -77,7 +90,7 @@ export const useAuthAndData = () => {
     initRedirectSignIn();
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (u) => {
-      setIsAuthReady(true);
+      hasInitialAuthState = true;
       if (unsubT) {
         unsubT();
         unsubT = null;
@@ -92,10 +105,12 @@ export const useAuthAndData = () => {
         setAuthError(UNAUTHORIZED_ADMIN_MESSAGE);
         setIsSigningIn(false);
         logout();
+        markAuthReady();
         return;
       }
 
       setUser(u);
+      markAuthReady();
       if (u) {
         setAuthError('');
         setIsSigningIn(false);

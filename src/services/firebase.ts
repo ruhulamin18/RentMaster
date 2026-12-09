@@ -42,7 +42,7 @@ if (missingKeys.length > 0) {
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-const authReady = setPersistence(auth, browserLocalPersistence);
+export const authReady = setPersistence(auth, browserLocalPersistence);
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 

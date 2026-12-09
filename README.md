@@ -101,6 +101,10 @@ VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
 VITE_FIREBASE_APP_ID=your_app_id
 ```
 
+For Google sign-in to work in production, add `localhost` and each deployed Vercel
+hostname (production, preview, or custom domain) under **Firebase Console →
+Authentication → Settings → Authorized domains**.
+
 ---
 
 ## 👨‍💼 User Roles
