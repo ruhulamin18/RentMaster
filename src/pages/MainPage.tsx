@@ -813,10 +813,14 @@ const MainPage: React.FC = () => {
       />
 
       {isTenantPreviewMode && activeTenantSession && (
-        <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-900">
+        <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/80 dark:text-emerald-100">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
             <p className="text-xs sm:text-sm font-medium">
-              আপনি অ্যাডমিন হিসেবে {activeTenantSession.tenantName} (ফ্ল্যাট {activeTenantSession.flatNo})-এর পোর্টাল দেখছেন।
+              আপনি অ্যাডমিন হিসেবে{' '}
+              <span className="font-semibold dark:text-emerald-300">
+                {activeTenantSession.tenantName} (ফ্ল্যাট {activeTenantSession.flatNo})
+              </span>
+              -এর পোর্টাল দেখছেন।
             </p>
             <button
               type="button"
