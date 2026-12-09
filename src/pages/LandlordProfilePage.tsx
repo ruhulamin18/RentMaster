@@ -35,12 +35,14 @@ interface LandlordProfilePageProps {
   setLandlord: React.Dispatch<React.SetStateAction<LandlordInfo>>;
   isSavingLandlord: boolean;
   complaints?: ComplaintItem[];
+  activeSubTab: ProfileSubTab;
+  onSubTabChange: (tab: ProfileSubTab) => void;
   onSignIn: (e: React.MouseEvent<HTMLButtonElement>) => void;
   onRequestLogout: () => void;
   onSaveLandlord: (updated: LandlordInfo) => Promise<void>;
 }
 
-type ProfileSubTab = 'building' | 'notices' | 'vacant' | 'rules' | 'complaints';
+export type ProfileSubTab = 'building' | 'notices' | 'vacant' | 'rules' | 'complaints';
 
 const SUB_TABS: {
   id: ProfileSubTab;
@@ -74,12 +76,14 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
   setLandlord,
   isSavingLandlord,
   complaints = [],
+  activeSubTab,
+  onSubTabChange,
   onSignIn,
   onRequestLogout,
   onSaveLandlord,
 }) => {
-  const [subTab, setSubTab] = useState<ProfileSubTab>('building');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
+  const subTab = activeSubTab;
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -175,7 +179,7 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setSubTab(tab.id)}
+                onClick={() => onSubTabChange(tab.id)}
                 className={`min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] ${
                   isActive
                     ? 'bg-[#059669] text-white'

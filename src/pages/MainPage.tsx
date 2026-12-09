@@ -37,7 +37,7 @@ import { BillingCalculator } from '../components/receipts/BillingCalculator';
 import { BillingHistory } from '../components/receipts/BillingHistory';
 import { TenantDirectory } from '../components/tenants/TenantDirectory';
 import { SearchPage } from './SearchPage';
-import { LandlordProfilePage } from './LandlordProfilePage';
+import { LandlordProfilePage, ProfileSubTab } from './LandlordProfilePage';
 import { NoticesView } from '../components/public/NoticesView';
 import { VacantFlatsView } from '../components/public/VacantFlatsView';
 import { RulesView } from '../components/public/RulesView';
@@ -51,6 +51,14 @@ import { deleteFileFromDrive } from '../services/driveService';
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
 
+const SETTINGS_TAB_TO_PATH: Record<ProfileSubTab, string> = {
+  building: '/admin/settings/building',
+  notices: '/admin/settings/notices',
+  vacant: '/admin/settings/vacant-flats',
+  rules: '/admin/settings/rules',
+  complaints: '/admin/settings/complaints',
+};
+
 const TAB_TO_PATH: Record<Tab, string> = {
   search: '/',
   calculator: '/calculator',
@@ -62,12 +70,12 @@ const TAB_TO_PATH: Record<Tab, string> = {
   'tenant-receipts': '/my-receipts',
   'tenant-complaints': '/complaints',
   'tenant-profile': '/profile',
-  'admin-dashboard': '/dashboard',
-  'admin-vacant': '/manage-flats',
-  'admin-notices-complaints': '/notices-complaints',
-  history: '/history',
-  tenants: '/tenants',
-  landlord: '/settings',
+  'admin-dashboard': '/admin/dashboard',
+  'admin-vacant': '/admin/vacant-flats',
+  'admin-notices-complaints': '/admin/notices-complaints',
+  history: '/admin/receipts',
+  tenants: '/admin/tenants',
+  landlord: SETTINGS_TAB_TO_PATH.building,
 };
 
 const getTabFromPath = (pathname: string): Tab => {
@@ -75,10 +83,51 @@ const getTabFromPath = (pathname: string): Tab => {
   if (clean === '/notice' || clean === '/notices') return 'notices';
   if (clean === '/tenant-portal' || clean === '/login') return 'tenant-portal';
   if (clean === '/landlord') return 'landlord';
+  if (
+    clean === '/admin/settings' ||
+    clean.startsWith('/admin/settings/') ||
+    clean === '/settings' ||
+    clean.startsWith('/settings/')
+  ) {
+    return 'landlord';
+  }
+  const adminRoute: Partial<Record<string, Tab>> = {
+    '/admin/bills': 'calculator',
+    '/admin/dashboard': 'admin-dashboard',
+    '/admin/receipts': 'history',
+    '/admin/tenants': 'tenants',
+    '/admin/vacant-flats': 'admin-vacant',
+    '/admin/notices-complaints': 'admin-notices-complaints',
+    '/dashboard': 'admin-dashboard',
+    '/bills': 'calculator',
+    '/receipts': 'history',
+    '/history': 'history',
+    '/tenants': 'tenants',
+    '/manage-flats': 'admin-vacant',
+    '/notices-complaints': 'admin-notices-complaints',
+  };
+  if (adminRoute[clean]) return adminRoute[clean]!;
   const entry = (Object.entries(TAB_TO_PATH) as [Tab, string][]).find(
     ([, path]) => path === clean
   );
   return entry ? entry[0] : 'search';
+};
+
+const getSettingsTabFromPath = (pathname: string): ProfileSubTab => {
+  const segment = pathname.replace(/\/+$/, '').split('/').pop()?.toLowerCase();
+  switch (segment) {
+    case 'notices':
+      return 'notices';
+    case 'vacant-flats':
+    case 'vacant':
+      return 'vacant';
+    case 'rules':
+      return 'rules';
+    case 'complaints':
+      return 'complaints';
+    default:
+      return 'building';
+  }
 };
 
 const ADMIN_ONLY_TABS: Tab[] = [
@@ -134,22 +183,9 @@ const MainPage: React.FC = () => {
   const [activeTab, setActiveTabState] = useState<Tab>(() =>
     getTabFromPath(window.location.pathname)
   );
-
-  const setActiveTab = (nextTab: Tab) => {
-    setActiveTabState(nextTab);
-    const targetPath = TAB_TO_PATH[nextTab] || '/';
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({ tab: nextTab }, '', targetPath);
-    }
-  };
-
-  useEffect(() => {
-    const handlePopState = () => {
-      setActiveTabState(getTabFromPath(window.location.pathname));
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  const [settingsSubTab, setSettingsSubTab] = useState<ProfileSubTab>(() =>
+    getSettingsTabFromPath(window.location.pathname)
+  );
   const [editingReceiptId, setEditingReceiptId] = useState<string | null>(null);
   const [tenantToDelete, setTenantToDelete] = useState<Tenant | null>(null);
   const [receiptToDelete, setReceiptToDelete] = useState<ReceiptRecord | null>(null);
@@ -203,6 +239,56 @@ const MainPage: React.FC = () => {
 
   const userRole: UserRole = isAdmin && user ? 'admin' : tenantSession ? 'tenant' : 'public';
   const previousRole = useRef<UserRole>(userRole);
+
+  const getPathForTab = (tab: Tab, subTab = settingsSubTab): string => {
+    if (tab === 'calculator' && isAdmin) return '/admin/bills';
+    if (tab === 'landlord') return SETTINGS_TAB_TO_PATH[subTab];
+    return TAB_TO_PATH[tab] || '/';
+  };
+
+  const setActiveTab = (nextTab: Tab) => {
+    setActiveTabState(nextTab);
+    const nextSubTab = nextTab === 'landlord' ? 'building' : settingsSubTab;
+    if (nextTab === 'landlord') setSettingsSubTab(nextSubTab);
+    const targetPath = getPathForTab(nextTab, nextSubTab);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ tab: nextTab }, '', targetPath);
+    }
+  };
+
+  const setSettingsSubTabAndPath = (nextSubTab: ProfileSubTab) => {
+    setSettingsSubTab(nextSubTab);
+    const targetPath = SETTINGS_TAB_TO_PATH[nextSubTab];
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(
+        { tab: 'landlord', settingsSubTab: nextSubTab },
+        '',
+        targetPath
+      );
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const pathname = window.location.pathname;
+      setActiveTabState(getTabFromPath(pathname));
+      setSettingsSubTab(getSettingsTabFromPath(pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthReady || userRole !== 'admin') return;
+    const canonicalPath = getPathForTab(activeTab, settingsSubTab);
+    if (window.location.pathname !== canonicalPath) {
+      window.history.replaceState(
+        { tab: activeTab, settingsSubTab },
+        '',
+        canonicalPath
+      );
+    }
+  }, [isAuthReady, userRole, activeTab, settingsSubTab]);
   const tenantsWithDocuments = useMemo(() => {
     const docsByFlat = new Map(
       tenantDocs.map((tenantDoc) => [normalizeStr(tenantDoc.flatNo), tenantDoc])
@@ -552,6 +638,8 @@ const MainPage: React.FC = () => {
                 setLandlord={setLandlord}
                 isSavingLandlord={isSavingLandlord}
                 complaints={complaints}
+                activeSubTab={settingsSubTab}
+                onSubTabChange={setSettingsSubTabAndPath}
                 onSignIn={handleSignIn}
                 onRequestLogout={() => setShowLogoutConfirm(true)}
                 onSaveLandlord={handleUpdateLandlord}
