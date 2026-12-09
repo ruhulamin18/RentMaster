@@ -22,6 +22,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
   const [inquiryPhone, setInquiryPhone] = useState('');
   const [inquiryMessage, setInquiryMessage] = useState('');
   const [inquirySent, setInquirySent] = useState(false);
+  const [inquiryError, setInquiryError] = useState('');
 
   useEffect(() => {
     const unsubscribe = subscribePublicBuildingProfile((data) => {
@@ -43,6 +44,16 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
 
   const cleanMobile = cleanPhoneNumber(mobile) || DEFAULT_PUBLIC_PROFILE.mobile;
   const buildingDisplay = houseNo ? `${houseName} (${houseNo})` : houseName;
+  const inquiryWhatsAppMessage = [
+    'ফ্ল্যাট ভাড়া বা তথ্যের জন্য যোগাযোগ',
+    '',
+    `নাম: ${inquiryName.trim()}`,
+    `মোবাইল নম্বর: ${inquiryPhone.trim()}`,
+    `বার্তা: ${inquiryMessage.trim()}`,
+  ].join('\n');
+  const inquiryWhatsAppUrl = `${WHATSAPP_CONTACT_URL}?text=${encodeURIComponent(
+    inquiryWhatsAppMessage
+  )}`;
 
   return (
     <section className="max-w-4xl mx-auto space-y-6">
@@ -148,24 +159,24 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
       {/* Inquiry Form */}
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
         <div>
-          <h2 className="text-base font-bold text-[#0F172A]">অনুসন্ধান / মেসেজ পাঠান</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-[#0F172A]">
+            ফ্ল্যাট ভাড়া বা তথ্যের জন্য যোগাযোগ করুন
+          </h2>
           <p className="text-xs text-[#475569] mt-0.5">
-            খালি ফ্ল্যাট বা ভাড়া সংক্রান্ত যেকোনো প্রশ্ন থাকলে আপনার তথ্য দিয়ে বার্তা পাঠান।
+          খালি ফ্ল্যাট বা ভাড়া সংক্রান্ত যেকোনো প্রশ্ন থাকলে নিচের তথ্যগুলো পূরণ করে সরাসরি WhatsApp-এ পাঠান।
           </p>
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!inquiryName.trim() || !inquiryPhone.trim() || !inquiryMessage.trim()) return;
-            const text = encodeURIComponent(
-              `নাম: ${inquiryName.trim()}\nমোবাইল: ${inquiryPhone.trim()}\nবার্তা: ${inquiryMessage.trim()}`
-            );
-            window.open(`${WHATSAPP_CONTACT_URL}?text=${text}`, '_blank', 'noopener,noreferrer');
+            if (!inquiryName.trim() || !inquiryPhone.trim() || !inquiryMessage.trim()) {
+              setInquiryError('নাম, মোবাইল নম্বর ও বার্তা পূরণ করুন।');
+              return;
+            }
+            setInquiryError('');
+            window.open(inquiryWhatsAppUrl, '_blank', 'noopener,noreferrer');
             setInquirySent(true);
-            setInquiryName('');
-            setInquiryPhone('');
-            setInquiryMessage('');
           }}
           className="space-y-3"
         >
@@ -176,6 +187,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
               value={inquiryName}
               onChange={(e) => {
                 setInquirySent(false);
+                setInquiryError('');
                 setInquiryName(e.target.value);
               }}
               required
@@ -187,6 +199,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
               value={inquiryPhone}
               onChange={(e) => {
                 setInquirySent(false);
+                setInquiryError('');
                 setInquiryPhone(e.target.value);
               }}
               required
@@ -199,11 +212,18 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
             value={inquiryMessage}
             onChange={(e) => {
               setInquirySent(false);
+              setInquiryError('');
               setInquiryMessage(e.target.value);
             }}
             required
             className="w-full p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] outline-none text-sm font-medium text-[#0F172A] resize-none"
           />
+
+          {inquiryError && (
+            <p role="alert" className="text-xs font-semibold text-rose-700">
+              {inquiryError}
+            </p>
+          )}
 
           {inquirySent && (
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-emerald-800">
@@ -217,7 +237,7 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
             className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
           >
             <Send className="w-4 h-4" strokeWidth={1.75} />
-            <span>বার্তা পাঠান</span>
+            <span>WhatsApp-এ মেসেজ পাঠান</span>
           </button>
         </form>
       </div>
