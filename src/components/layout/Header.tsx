@@ -108,12 +108,18 @@ const ADMIN_NAV_ITEMS: {
 const TENANT_PERSONAL_ITEMS: {
   id: Tab;
   label: string;
+  mobileLabel: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }[] = [
-  { id: 'tenant-portal', label: 'আমার বিল', icon: Wallet },
-  { id: 'tenant-receipts', label: 'রশিদসমূহ', icon: Receipt },
-  { id: 'tenant-complaints', label: 'অভিযোগ / মেরামত', icon: Wrench },
-  { id: 'tenant-profile', label: 'প্রোফাইল', icon: User },
+  { id: 'tenant-portal', label: 'আমার বিল', mobileLabel: 'আমার বিল', icon: Wallet },
+  { id: 'tenant-receipts', label: 'রশিদসমূহ', mobileLabel: 'রশিদসমূহ', icon: Receipt },
+  {
+    id: 'tenant-complaints',
+    label: 'অভিযোগ / মেরামত',
+    mobileLabel: 'অভিযোগ / মেরামত',
+    icon: Wrench,
+  },
+  { id: 'tenant-profile', label: 'প্রোফাইল', mobileLabel: 'প্রোফাইল', icon: User },
 ];
 
 export const Header: React.FC<HeaderProps> = ({
@@ -182,7 +188,11 @@ export const Header: React.FC<HeaderProps> = ({
 
   const displayName = user?.displayName?.split(' ')[0] || 'Admin';
   const isAuthenticatedAdmin = Boolean(isAdmin && user);
-  const visibleNavItems = isAuthenticatedAdmin ? ADMIN_NAV_ITEMS : NAV_ITEMS;
+  const visibleNavItems = isAuthenticatedAdmin
+    ? ADMIN_NAV_ITEMS
+    : tenantSession
+    ? TENANT_PERSONAL_ITEMS
+    : NAV_ITEMS;
 
   return (
     <header className="no-print sticky top-0 z-40 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200">
@@ -191,7 +201,9 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center min-w-0 shrink-0">
           <button
             type="button"
-            onClick={() => setActiveTab('search')}
+            onClick={() =>
+              setActiveTab(tenantSession && !isAuthenticatedAdmin ? 'tenant-portal' : 'search')
+            }
             aria-label="Home"
             className="flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
           >
@@ -291,7 +303,8 @@ export const Header: React.FC<HeaderProps> = ({
                     aria-haspopup="menu"
                     title={`${tenantSession.tenantName} • ফ্ল্যাট ${tenantSession.flatNo}`}
                     className={`flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 ${
-                      activeTab === 'tenant-portal' || isTenantMenuOpen
+                      TENANT_PERSONAL_ITEMS.some((item) => item.id === activeTab) ||
+                      isTenantMenuOpen
                         ? 'border-emerald-300 bg-emerald-50/80 shadow-xs'
                         : 'border-slate-200 bg-white hover:border-emerald-200 hover:bg-emerald-50/40'
                     }`}
@@ -346,29 +359,6 @@ export const Header: React.FC<HeaderProps> = ({
                         </div>
 
                         <div className="p-1">
-                          {TENANT_PERSONAL_ITEMS.map((item) => {
-                            const Icon = item.icon;
-                            const isActive = activeTab === item.id;
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                role="menuitem"
-                                onClick={() => handleTenantTabClick(item.id)}
-                                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors text-left ${
-                                  isActive
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-700'
-                                }`}
-                              >
-                                <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                                <span>{item.label}</span>
-                              </button>
-                            );
-                          })}
-
-                          <div className="my-1 border-t border-slate-100" />
-
                           <button
                             type="button"
                             role="menuitem"
@@ -546,27 +536,6 @@ export const Header: React.FC<HeaderProps> = ({
                         </p>
                       </div>
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {TENANT_PERSONAL_ITEMS.map((item) => {
-                      const Icon = item.icon;
-                      const isActive = activeTab === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => handleTenantTabClick(item.id)}
-                          className={`min-h-[42px] px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                            isActive
-                              ? 'bg-emerald-50 border-emerald-200 text-[#047857]'
-                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <Icon className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={1.75} />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
                   </div>
                   <button
                     type="button"

@@ -30,7 +30,6 @@ import {
   ComplaintItem,
   LandlordInfo,
   ReceiptRecord,
-  Tab,
   TenantSession,
 } from '../../types';
 import {
@@ -60,7 +59,6 @@ export type TenantPortalSection = 'bills' | 'receipts' | 'complaints' | 'profile
 interface TenantPortalViewProps {
   session: TenantSession | null;
   activeSection?: TenantPortalSection;
-  onNavigateTab?: (tab: Tab) => void;
   onLoginSuccess: (session: TenantSession) => void;
   onUpdateSession: (session: TenantSession) => void;
   onViewReceipt: (receipt: ReceiptRecord) => void;
@@ -108,7 +106,6 @@ const getStatusBadge = (rec: ReceiptRecord) => {
 export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   session,
   activeSection = 'bills',
-  onNavigateTab,
   onLoginSuccess,
   onUpdateSession,
   onViewReceipt,
@@ -823,36 +820,6 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* 4 Tenant Personal Navigation Tabs */}
-      <div className="bg-white border border-[#E2E8F0] rounded-2xl p-1.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-        {(
-          [
-            { id: 'bills' as TenantPortalSection, tab: 'tenant-portal' as Tab, label: 'আমার বিল', icon: Wallet },
-            { id: 'receipts' as TenantPortalSection, tab: 'tenant-receipts' as Tab, label: 'রশিদসমূহ', icon: Receipt },
-            { id: 'complaints' as TenantPortalSection, tab: 'tenant-complaints' as Tab, label: 'অভিযোগ / মেরামত', icon: Wrench },
-            { id: 'profile' as TenantPortalSection, tab: 'tenant-profile' as Tab, label: 'প্রোফাইল', icon: User },
-          ] as const
-        ).map((item) => {
-          const Icon = item.icon;
-          const isActive = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigateTab?.(item.tab)}
-              className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                isActive
-                  ? 'bg-[#059669] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" strokeWidth={1.85} />
-              <span className="truncate">{item.label}</span>
-            </button>
-          );
-        })}
       </div>
 
       {/* Section 1: আমার বিল (My Bills) */}

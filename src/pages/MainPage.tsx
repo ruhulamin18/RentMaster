@@ -66,10 +66,10 @@ const TAB_TO_PATH: Record<Tab, string> = {
   vacant: '/vacant',
   rules: '/rules',
   contact: '/contact',
-  'tenant-portal': '/my-bills',
-  'tenant-receipts': '/my-receipts',
-  'tenant-complaints': '/complaints',
-  'tenant-profile': '/profile',
+  'tenant-portal': '/tenant/bills',
+  'tenant-receipts': '/tenant/receipts',
+  'tenant-complaints': '/tenant/complaints',
+  'tenant-profile': '/tenant/profile',
   'admin-dashboard': '/admin/dashboard',
   'admin-vacant': '/admin/vacant-flats',
   'admin-notices-complaints': '/admin/notices-complaints',
@@ -82,6 +82,18 @@ const getTabFromPath = (pathname: string): Tab => {
   const clean = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   if (clean === '/notice' || clean === '/notices') return 'notices';
   if (clean === '/tenant-portal' || clean === '/login') return 'tenant-portal';
+  const tenantRoute: Partial<Record<string, Tab>> = {
+    '/tenant/bills': 'tenant-portal',
+    '/tenant/receipts': 'tenant-receipts',
+    '/tenant/complaints': 'tenant-complaints',
+    '/tenant/profile': 'tenant-profile',
+    '/my-bills': 'tenant-portal',
+    '/my-receipts': 'tenant-receipts',
+    '/complaints': 'tenant-complaints',
+    '/profile': 'tenant-profile',
+  };
+  if (tenantRoute[clean]) return tenantRoute[clean]!;
+  if (clean === '/tenant' || clean.startsWith('/tenant/')) return 'tenant-portal';
   if (clean === '/landlord') return 'landlord';
   if (
     clean === '/admin/settings' ||
@@ -242,6 +254,7 @@ const MainPage: React.FC = () => {
 
   const getPathForTab = (tab: Tab, subTab = settingsSubTab): string => {
     if (tab === 'calculator' && isAdmin) return '/admin/bills';
+    if (tab === 'tenant-portal' && !tenantSession) return '/login';
     if (tab === 'landlord') return SETTINGS_TAB_TO_PATH[subTab];
     return TAB_TO_PATH[tab] || '/';
   };
@@ -279,8 +292,14 @@ const MainPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!isAuthReady || userRole !== 'admin') return;
-    const canonicalPath = getPathForTab(activeTab, settingsSubTab);
+    if (!isAuthReady) return;
+    const isTenantTab =
+      activeTab === 'tenant-portal' || TENANT_ONLY_TABS.includes(activeTab);
+    if (userRole !== 'admin' && !(userRole === 'tenant' && isTenantTab)) return;
+    const canonicalPath =
+      userRole === 'admin'
+        ? getPathForTab(activeTab, settingsSubTab)
+        : getPathForTab(activeTab);
     if (window.location.pathname !== canonicalPath) {
       window.history.replaceState(
         { tab: activeTab, settingsSubTab },
@@ -288,10 +307,15 @@ const MainPage: React.FC = () => {
         canonicalPath
       );
     }
-  }, [isAuthReady, userRole, activeTab, settingsSubTab]);
+  }, [isAuthReady, userRole, activeTab, settingsSubTab, tenantSession]);
   const tenantsWithDocuments = useMemo(() => {
-    const docsByFlat = new Map(
-      tenantDocs.map((tenantDoc) => [normalizeStr(tenantDoc.flatNo), tenantDoc])
+    const docsByFlat = new Map<string, TenantDocsRecord>(
+      tenantDocs.map(
+        (tenantDoc): [string, TenantDocsRecord] => [
+          normalizeStr(tenantDoc.flatNo),
+          tenantDoc,
+        ]
+      )
     );
     return tenants.map((tenant) => {
       const docs = docsByFlat.get(normalizeStr(tenant.flatNo));
@@ -308,6 +332,11 @@ const MainPage: React.FC = () => {
   // Route protection: redirect unauthorized visitors to Login ('tenant-portal')
   useEffect(() => {
     if (!isAuthReady) return;
+    if (window.location.pathname.startsWith('/tenant/') && !tenantSession) {
+      setActiveTab('tenant-portal');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (userRole !== 'admin' && ADMIN_ONLY_TABS.includes(activeTab)) {
       setActiveTab('tenant-portal');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -317,7 +346,7 @@ const MainPage: React.FC = () => {
       setActiveTab('tenant-portal');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
-  }, [isAuthReady, userRole, activeTab]);
+  }, [isAuthReady, userRole, activeTab, tenantSession]);
 
   // Send newly authenticated users to the dashboard for their role.
   useEffect(() => {
@@ -565,8 +594,9 @@ const MainPage: React.FC = () => {
         onTenantLogout={() => {
           localStorage.removeItem(TENANT_SESSION_KEY);
           setTenantSession(null);
-          if (TENANT_ONLY_TABS.includes(activeTab)) {
-            setActiveTab('tenant-portal');
+          if (TENANT_ONLY_TABS.includes(activeTab) || activeTab === 'tenant-portal') {
+            setActiveTabState('tenant-portal');
+            window.history.replaceState({ tab: 'tenant-portal' }, '', '/login');
           }
         }}
       />
@@ -741,7 +771,6 @@ const MainPage: React.FC = () => {
               <TenantPortalView
                 session={tenantSession}
                 activeSection={tenantActiveSection}
-                onNavigateTab={setActiveTab}
                 onLoginSuccess={(nextSession) => {
                   localStorage.setItem(TENANT_SESSION_KEY, JSON.stringify(nextSession));
                   setTenantSession(nextSession);
