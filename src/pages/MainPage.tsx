@@ -22,6 +22,7 @@ import {
   subscribeAllComplaints,
   subscribeTenantUpdateRequests,
   TenantDocsRecord,
+  validateTenantPortalSession,
 } from '../services/publicService';
 import { MONTHS } from '../utils/constants';
 import { getRecordTimestamp, toBengaliDigits } from '../utils/formatters';
@@ -48,7 +49,6 @@ import { AdminComplaintsManager } from '../components/admin/AdminComplaintsManag
 import { VacantFlatsManager } from '../components/admin/VacantFlatsManager';
 import { NoticesManager } from '../components/admin/NoticesManager';
 import { deleteFileFromDrive, normalizeDriveFileUrls } from '../services/driveService';
-import { logoutTenantSession, validateTenantSession } from '../services/tenantAuth';
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
 const THEME_STORAGE_KEY = 'rentmaster_theme';
@@ -237,7 +237,6 @@ const MainPage: React.FC = () => {
   const [receiptToDelete, setReceiptToDelete] = useState<ReceiptRecord | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [logoutForTenant, setLogoutForTenant] = useState(false);
-  const [tenantLogoutError, setTenantLogoutError] = useState('');
   const [viewingReceipt, setViewingReceipt] = useState<ReceiptRecord | null>(null);
   const [tenantSession, setTenantSession] = useState<TenantSession | null>(getStoredTenantSession);
   const [isTenantSessionVerified, setIsTenantSessionVerified] = useState(false);
@@ -380,7 +379,7 @@ const MainPage: React.FC = () => {
       };
     }
 
-    validateTenantSession()
+    validateTenantPortalSession(tenantSession)
       .then((validatedSession) => {
         if (!active) return;
         storeTenantSession(validatedSession);
@@ -576,15 +575,6 @@ const MainPage: React.FC = () => {
   };
 
   const handleAdminLogout = async () => {
-    setTenantLogoutError('');
-    try {
-      await logoutTenantSession();
-    } catch (error) {
-      console.error('Tenant session cleanup failed during admin logout:', error);
-      setTenantLogoutError(
-        error instanceof Error ? error.message : 'ভাড়াটিয়া সেশন পরিষ্কার করা যায়নি।'
-      );
-    }
     setShowLogoutConfirm(false);
     setLogoutForTenant(false);
     setTenantToDelete(null);
@@ -602,24 +592,12 @@ const MainPage: React.FC = () => {
   };
 
   const handleTenantLogout = async () => {
-    setTenantLogoutError('');
-    try {
-      await logoutTenantSession();
-    } catch (error) {
-      console.error('Tenant logout failed:', error);
-      setShowLogoutConfirm(false);
-      setTenantLogoutError(
-        error instanceof Error ? error.message : 'সেশন মুছে লগআউট করা যায়নি। আবার চেষ্টা করুন।'
-      );
-      return;
-    }
     setShowLogoutConfirm(false);
     setLogoutForTenant(false);
     clearStoredTenantSession();
     setTenantSession(null);
     setIsTenantSessionVerified(true);
     navigateToPublicHome();
-    await logout();
   };
 
   const handleConfirmLogout = async () => {
@@ -853,14 +831,6 @@ const MainPage: React.FC = () => {
 
       <div className="flex-1 min-w-0 flex flex-col">
         <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
-        {tenantLogoutError && (
-          <div
-            role="alert"
-            className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 shadow-sm"
-          >
-            {tenantLogoutError}
-          </div>
-        )}
         {authError && !isAdmin && (
           <div className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 shadow-sm">
             {authError}
@@ -1046,7 +1016,6 @@ const MainPage: React.FC = () => {
               activeTab === 'tenant-profile') && (
               <TenantPortalView
                 session={activeTenantSession}
-                isAdminPreview={isTenantPreviewMode}
                 activeSection={tenantActiveSection}
                 onLoginSuccess={(nextSession) => {
                   if (isTenantPreviewMode) {

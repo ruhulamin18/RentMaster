@@ -3,11 +3,8 @@ import { motion } from 'framer-motion';
 import {
   AlertCircle,
   Camera,
-  Eye,
-  EyeOff,
   FileText,
   IdCard,
-  KeyRound,
   Trash2,
   X,
 } from 'lucide-react';
@@ -25,11 +22,6 @@ import {
 } from '../../services/publicService';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { DocType, DocumentUploadCard } from '../common/DocumentUploadCard';
-import {
-  getTenantCredentialStatus,
-  resetTenantCredential,
-  saveTenantCredential,
-} from '../../services/tenantAuth';
 
 interface TenantFormModalProps {
   isOpen: boolean;
@@ -57,13 +49,6 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
   const [flatNoVal, setFlatNoVal] = useState('');
   const [nameVal, setNameVal] = useState('');
   const [phoneVal, setPhoneVal] = useState('');
-  const [credentialStatus, setCredentialStatus] = useState<
-    'loading' | 'default' | 'custom' | 'error' | null
-  >(null);
-  const [credentialError, setCredentialError] = useState<string | null>(null);
-  const [passwordDraft, setPasswordDraft] = useState('');
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const [credentialResetRequested, setCredentialResetRequested] = useState(false);
   const [isSavingTenant, setIsSavingTenant] = useState(false);
 
   const [uploadingDoc, setUploadingDoc] = useState<DocType | null>(null);
@@ -86,36 +71,12 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       setFlatNoVal(editingTenant?.flatNo || '');
       setNameVal(editingTenant?.name || '');
       setPhoneVal(editingTenant?.phone || '');
-      setCredentialStatus(editingTenant ? 'loading' : null);
-      setCredentialError(null);
-      setPasswordDraft('');
-      setIsPasswordVisible(false);
-      setCredentialResetRequested(false);
       setUploadError(null);
       setUploadingDoc(null);
       setDeletingDoc(null);
       setDocPendingDelete(null);
     }
   }, [isOpen, editingTenant]);
-
-  useEffect(() => {
-    if (!isOpen || !editingTenant) return;
-    let active = true;
-    getTenantCredentialStatus(ownerId, editingTenant.id)
-      .then((isCustom) => {
-        if (active) setCredentialStatus(isCustom ? 'custom' : 'default');
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setCredentialStatus('error');
-        setCredentialError(
-          error instanceof Error ? error.message : 'পাসওয়ার্ডের অবস্থা পাওয়া যায়নি।'
-        );
-      });
-    return () => {
-      active = false;
-    };
-  }, [isOpen, editingTenant, ownerId]);
 
   if (!isOpen) return null;
 
@@ -283,16 +244,6 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       alert('ফ্ল্যাট নম্বর এবং ভাড়াটিয়ার নাম দেওয়া বাধ্যতামূলক!');
       return;
     }
-    if (
-      editingTenant &&
-      !credentialResetRequested &&
-      passwordDraft.length > 0 &&
-      (passwordDraft.length < 4 || passwordDraft.length > 128)
-    ) {
-      setCredentialError('পাসওয়ার্ড ৪ থেকে ১২৮ অক্ষরের মধ্যে হতে হবে।');
-      return;
-    }
-
     const tenantId = editingTenant ? editingTenant.id : Date.now();
     const updated: Tenant = {
       id: tenantId,
@@ -309,27 +260,14 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     };
 
     setIsSavingTenant(true);
-    setCredentialError(null);
     setUploadError(null);
-    let tenantInfoSaved = false;
     try {
       await onSave(updated);
-      tenantInfoSaved = true;
-      if (editingTenant && (credentialResetRequested || passwordDraft)) {
-        if (credentialResetRequested) {
-          await resetTenantCredential(ownerId, editingTenant.id);
-        } else {
-          await saveTenantCredential(ownerId, editingTenant.id, passwordDraft);
-        }
-      }
       onClose();
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'ভাড়াটিয়ার তথ্য বা পাসওয়ার্ড সংরক্ষণ করতে সমস্যা হয়েছে।';
-      if (tenantInfoSaved) setCredentialError(message);
-      else setUploadError(message);
+      setUploadError(
+        err instanceof Error ? err.message : 'ভাড়াটিয়ার তথ্য সংরক্ষণ করতে সমস্যা হয়েছে।'
+      );
     } finally {
       setIsSavingTenant(false);
     }
@@ -541,88 +479,6 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
               />
             </div>
           </div>
-
-          {editingTenant && (
-            <section className="pt-3 border-t border-[#E2E8F0] space-y-3">
-              <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-emerald-700" strokeWidth={1.85} />
-                <h3 className="text-xs font-bold text-[#0F172A]">
-                  পোর্টাল লগইন পাসওয়ার্ড / পিন
-                </h3>
-              </div>
-
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative min-w-0 flex-1">
-                  <label htmlFor="tenant-portal-password" className="sr-only">
-                    নতুন পোর্টাল লগইন পাসওয়ার্ড / পিন
-                  </label>
-                  <input
-                    id="tenant-portal-password"
-                    type={isPasswordVisible ? 'text' : 'password'}
-                    value={passwordDraft}
-                    onChange={(e) => {
-                      setPasswordDraft(e.target.value);
-                      setCredentialResetRequested(false);
-                      setCredentialError(null);
-                    }}
-                    autoComplete="new-password"
-                    placeholder={
-                      credentialStatus === 'loading'
-                        ? 'পাসওয়ার্ডের অবস্থা লোড হচ্ছে...'
-                        : credentialStatus === 'custom'
-                        ? '••••••••'
-                        : credentialStatus === 'default'
-                        ? `ডিফল্ট: ${phoneVal || 'মোবাইল নম্বর'}`
-                        : 'নতুন পাসওয়ার্ড বা PIN লিখুন'
-                    }
-                    className="w-full min-h-[44px] pl-3.5 pr-11 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none text-sm font-medium text-[#0F172A]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setIsPasswordVisible((visible) => !visible)}
-                    aria-label={isPasswordVisible ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখান'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                  >
-                    {isPasswordVisible ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPasswordDraft(phoneVal);
-                    setCredentialResetRequested(true);
-                    setCredentialStatus('default');
-                    setCredentialError(null);
-                  }}
-                  className="min-h-[44px] shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-                >
-                  ডিফল্ট রিসেট
-                </button>
-              </div>
-
-              {credentialResetRequested || credentialStatus === 'default' ? (
-                <p className="text-[11px] leading-relaxed text-amber-700">
-                  বর্তমানে ডিফল্ট পাসওয়ার্ড (মোবাইল নম্বর) চালু আছে
-                  {credentialResetRequested ? ' — সেভ করলে পরিবর্তনটি কার্যকর হবে।' : '।'}
-                </p>
-              ) : credentialStatus === 'custom' ? (
-                <p className="text-[11px] leading-relaxed text-slate-500">
-                  কাস্টম পাসওয়ার্ড চালু আছে। নিরাপত্তার জন্য সংরক্ষিত পাসওয়ার্ড দেখা যাবে না; নতুনটি লিখে পরিবর্তন করুন।
-                </p>
-              ) : credentialStatus === 'loading' ? (
-                <p className="text-[11px] text-slate-500">Firebase থেকে পাসওয়ার্ডের অবস্থা যাচাই হচ্ছে...</p>
-              ) : null}
-              {credentialError && (
-                <p role="alert" className="text-xs font-medium text-rose-700">
-                  {credentialError}
-                </p>
-              )}
-            </section>
-          )}
 
           <div className="flex gap-2.5 pt-2">
             <button

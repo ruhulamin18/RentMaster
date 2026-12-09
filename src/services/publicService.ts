@@ -22,6 +22,7 @@ import {
   LandlordInfo,
   NoticeItem,
   ReceiptRecord,
+  TenantSession,
   TenantUpdateRequest,
   VacantFlatItem,
 } from '../types';
@@ -301,6 +302,50 @@ export const fetchTenantReceipts = async (
     console.error('fetchTenantReceipts error:', error);
     return [];
   }
+};
+
+export const findTenantPortalLoginData = async (
+  flatInput: string,
+  mobileInput: string
+): Promise<{ session: TenantSession; receipts: ReceiptRecord[] } | null> => {
+  const receipts = await fetchTenantReceipts(flatInput, mobileInput);
+  if (receipts.length === 0) return null;
+
+  const tenantKeys = new Set(
+    receipts.map((receipt) => `${receipt.ownerId || ''}:${String(receipt.tenantId ?? '')}`)
+  );
+  if (tenantKeys.size !== 1) return null;
+
+  const latestReceipt = receipts[0];
+  if (!latestReceipt.ownerId || latestReceipt.tenantId === undefined || latestReceipt.tenantId === null) {
+    return null;
+  }
+
+  return {
+    session: {
+      flatNo: latestReceipt.flatNo || flatInput.trim().toUpperCase(),
+      mobile: latestReceipt.tenantPhone || latestReceipt.phone || mobileInput,
+      tenantName: latestReceipt.tenantName || 'ভাড়াটিয়া',
+      tenantId: latestReceipt.tenantId,
+      ownerId: latestReceipt.ownerId,
+    },
+    receipts,
+  };
+};
+
+export const validateTenantPortalSession = async (
+  session: TenantSession
+): Promise<TenantSession> => {
+  const loginData = await findTenantPortalLoginData(session.flatNo, session.mobile);
+  if (
+    !loginData ||
+    (session.ownerId && loginData.session.ownerId !== session.ownerId) ||
+    (session.tenantId !== undefined &&
+      String(loginData.session.tenantId) !== String(session.tenantId))
+  ) {
+    throw new Error('ভাড়াটিয়ার সেশন যাচাই করা যায়নি। আবার লগইন করুন।');
+  }
+  return { ...loginData.session, photoUrl: session.photoUrl };
 };
 
 export const fetchTenantReceiptsByTenantId = async (
