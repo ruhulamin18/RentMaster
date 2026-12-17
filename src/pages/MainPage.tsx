@@ -615,70 +615,151 @@ const MainPage: React.FC = () => {
     setAutoFilledFromMonth(null);
   };
 
+  const findExistingReceipt = (
+    tenantId: number | string,
+    flatNo: string,
+    rentMonth: string
+  ): ReceiptRecord | undefined => {
+    if (!isAdmin || !tenantId || !rentMonth) return undefined;
+    const monthNorm = rentMonth.trim().toLowerCase();
+    const flatNorm = (flatNo || '').trim().toLowerCase();
+    return receipts.find((r) => {
+      const sameTenant =
+        Number(r.tenantId) === Number(tenantId) ||
+        (r.flatNo && flatNorm && r.flatNo.trim().toLowerCase() === flatNorm);
+      const sameMonth = (r.rentMonth || '').trim().toLowerCase() === monthNorm;
+      return sameTenant && sameMonth;
+    });
+  };
+
+  const applyTenantAndMonthSelection = (
+    tenantIdValue: string | number,
+    targetMonth: string
+  ) => {
+    const tenant = tenants.find((t) => Number(t.id) === Number(tenantIdValue));
+    const existingReceipt = findExistingReceipt(
+      tenantIdValue,
+      tenant?.flatNo || '',
+      targetMonth
+    );
+
+    if (isAdmin && existingReceipt) {
+      setEditingReceiptId(existingReceipt.id);
+      setAutoFilledFromMonth(null);
+      setFormData({
+        tenantId: tenantIdValue,
+        tenantName: existingReceipt.tenantName || tenant?.name || '',
+        flatNo: existingReceipt.flatNo || tenant?.flatNo || '',
+        rentMonth: targetMonth,
+        paymentDate:
+          existingReceipt.paymentDate || new Date().toISOString().split('T')[0],
+        houseRent: Number(existingReceipt.houseRent) || 0,
+        gasBill: Number(existingReceipt.gasBill) || 0,
+        electricityBill: Number(existingReceipt.electricityBill) || 0,
+        waterBill: Number(existingReceipt.waterBill) || 0,
+        wifiBill: Number(existingReceipt.wifiBill) || 0,
+        garbageBill: Number(existingReceipt.garbageBill) || 0,
+        previousDue: Number(existingReceipt.previousDue) || 0,
+        paidAmount: Number(existingReceipt.paidAmount) || 0,
+      });
+      setResult(null);
+      return;
+    }
+
+    setEditingReceiptId(null);
+    const isGuest = !isAdmin;
+
+    let autoPreviousDue = 0;
+    let prevDueMonth: string | null = null;
+    if (!isGuest && receipts.length > 0) {
+      const tenantHistory = receipts
+        .filter((r) => {
+          const sameTenant =
+            Number(r.tenantId) === Number(tenantIdValue) ||
+            (r.flatNo &&
+              tenant?.flatNo &&
+              r.flatNo.trim().toLowerCase() === tenant.flatNo.trim().toLowerCase());
+          const notCurrentMonth =
+            (r.rentMonth || '').trim().toLowerCase() !==
+            targetMonth.trim().toLowerCase();
+          return sameTenant && notCurrentMonth;
+        })
+        .sort(
+          (a, b) =>
+            getRecordTimestamp(b.createdAt, b.paymentDate) -
+            getRecordTimestamp(a.createdAt, a.paymentDate)
+        );
+
+      if (tenantHistory.length > 0) {
+        const prevDue = Number(tenantHistory[0].remainingDue) || 0;
+        if (prevDue > 0 || prevDue <= -5) {
+          autoPreviousDue = prevDue;
+          prevDueMonth = tenantHistory[0].rentMonth || null;
+        }
+      }
+    }
+
+    setAutoFilledFromMonth(prevDueMonth);
+
+    setFormData((prev) => ({
+      ...prev,
+      tenantId: tenantIdValue,
+      tenantName: tenant ? tenant.name : '',
+      flatNo: tenant ? tenant.flatNo : '',
+      rentMonth: targetMonth,
+      houseRent: isGuest ? 0 : tenant ? tenant.fixedRent || 0 : 0,
+      gasBill: isGuest
+        ? 0
+        : tenant && landlord.defaultGasBill !== undefined && landlord.defaultGasBill !== null
+        ? Number(landlord.defaultGasBill)
+        : 0,
+      waterBill: isGuest
+        ? 0
+        : tenant && landlord.defaultWaterBill !== undefined && landlord.defaultWaterBill !== null
+        ? Number(landlord.defaultWaterBill)
+        : 0,
+      wifiBill: isGuest ? 0 : tenant ? tenant.fixedWifi || 0 : 0,
+      garbageBill: isGuest
+        ? 0
+        : tenant &&
+          landlord.defaultGarbageBill !== undefined &&
+          landlord.defaultGarbageBill !== null
+        ? Number(landlord.defaultGarbageBill)
+        : 0,
+      previousDue: isGuest ? 0 : autoPreviousDue,
+      electricityBill: 0,
+      paidAmount: 0,
+      paymentDate: new Date().toISOString().split('T')[0],
+    }));
+    setResult(null);
+  };
+
   const handleInputChange = (id: keyof BillData, value: string | number) => {
     if (id === 'tenantId') {
       if (!value) {
+        setEditingReceiptId(null);
         setFormData((prev) => ({ ...prev, tenantId: '', tenantName: '', flatNo: '' }));
         setAutoFilledFromMonth(null);
         return;
       }
-
-      const tenant = tenants.find((t) => t.id === Number(value));
-      const isGuest = !isAdmin;
-
-      let autoPreviousDue = 0;
-      let prevDueMonth: string | null = null;
-      if (!isGuest && receipts.length > 0) {
-        const tenantHistory = receipts
-          .filter((r) => Number(r.tenantId) === Number(value) && r.id !== editingReceiptId)
-          .sort(
-            (a, b) =>
-              getRecordTimestamp(b.createdAt, b.paymentDate) -
-              getRecordTimestamp(a.createdAt, a.paymentDate)
-          );
-
-        if (tenantHistory.length > 0 && (Number(tenantHistory[0].remainingDue) || 0) > 0) {
-          autoPreviousDue = Number(tenantHistory[0].remainingDue) || 0;
-          prevDueMonth = tenantHistory[0].rentMonth || null;
-        }
-      }
-
-      setAutoFilledFromMonth(prevDueMonth);
-
-      setFormData((prev) => ({
-        ...prev,
-        tenantId: value,
-        tenantName: tenant ? tenant.name : '',
-        flatNo: tenant ? tenant.flatNo : '',
-        houseRent: isGuest ? 0 : tenant ? tenant.fixedRent || 0 : 0,
-        gasBill: isGuest
-          ? 0
-          : tenant && landlord.defaultGasBill !== undefined && landlord.defaultGasBill !== null
-          ? Number(landlord.defaultGasBill)
-          : 0,
-        waterBill: isGuest
-          ? 0
-          : tenant && landlord.defaultWaterBill !== undefined && landlord.defaultWaterBill !== null
-          ? Number(landlord.defaultWaterBill)
-          : 0,
-        wifiBill: isGuest ? 0 : tenant ? tenant.fixedWifi || 0 : 0,
-        garbageBill: isGuest
-          ? 0
-          : tenant && landlord.defaultGarbageBill !== undefined && landlord.defaultGarbageBill !== null
-          ? Number(landlord.defaultGarbageBill)
-          : 0,
-        previousDue: isGuest ? 0 : autoPreviousDue,
-        electricityBill: 0,
-        paidAmount: 0,
-        paymentDate: new Date().toISOString().split('T')[0],
-      }));
-      setResult(null);
-    } else {
-      if (id === 'previousDue') {
-        setAutoFilledFromMonth(null);
-      }
-      setFormData((prev) => ({ ...prev, [id]: value }));
+      applyTenantAndMonthSelection(value, formData.rentMonth);
+      return;
     }
+
+    if (id === 'rentMonth') {
+      const nextMonth = String(value);
+      if (isAdmin && formData.tenantId) {
+        applyTenantAndMonthSelection(formData.tenantId, nextMonth);
+      } else {
+        setFormData((prev) => ({ ...prev, rentMonth: nextMonth }));
+      }
+      return;
+    }
+
+    if (id === 'previousDue') {
+      setAutoFilledFromMonth(null);
+    }
+    setFormData((prev) => ({ ...prev, [id]: value }));
   };
 
   const handleCalculateSubmit = async (e: React.FormEvent, liveTotalBill: number) => {

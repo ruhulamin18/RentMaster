@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   FileText,
   Phone,
+  RefreshCw,
   RotateCcw,
   User,
 } from 'lucide-react';
@@ -50,11 +51,11 @@ const BILL_FIELDS: {
   { id: 'previousDue', label: 'বকেয়া (Arrears)' },
 ];
 
-const sanitizeNonNegative = (raw: string): number => {
+const sanitizeNumber = (raw: string, allowNegative = false): number => {
   if (raw === '') return 0;
   const parsed = parseFloat(raw);
   if (!Number.isFinite(parsed)) return 0;
-  return Math.max(0, parsed);
+  return allowNegative ? parsed : Math.max(0, parsed);
 };
 
 export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
@@ -79,7 +80,7 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
     const water = Math.max(0, Number(formData.waterBill) || 0);
     const wifi = Math.max(0, Number(formData.wifiBill) || 0);
     const garbage = Math.max(0, Number(formData.garbageBill) || 0);
-    const prevDue = Math.max(0, Number(formData.previousDue) || 0);
+    const prevDue = Number(formData.previousDue) || 0;
     return rent + gas + electricity + water + wifi + garbage + prevDue;
   }, [formData]);
 
@@ -97,7 +98,7 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
 
   const handleNumberChange = (field: keyof BillData, rawValue: string) => {
     setValidationError(null);
-    onInputChange(field, sanitizeNonNegative(rawValue));
+    onInputChange(field, sanitizeNumber(rawValue, field === 'previousDue'));
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -190,6 +191,15 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
                 </div>
               )}
 
+              {isAdmin && editingReceiptId && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 flex items-center gap-2.5 text-xs font-semibold text-amber-900">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" strokeWidth={2} />
+                  <span>
+                    ✓ {formData.rentMonth}-এর বিল আগেই তৈরি হয়েছে। কোনো পরিবর্তন করলে আগের রশিদটিই আপডেট হবে।
+                  </span>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
                 <div className="space-y-1.5 min-w-0">
                   <label className="text-[11px] sm:text-xs font-semibold text-[#475569] block truncate">
@@ -220,6 +230,7 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
               <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
                 {BILL_FIELDS.map((field) => {
                   const rawVal = Number(formData[field.id]) || 0;
+                  const isArrears = field.id === 'previousDue';
                   return (
                     <div key={field.id} className="space-y-1.5 min-w-0">
                       <label htmlFor={field.id} className="text-[11px] sm:text-xs font-semibold text-[#475569] block truncate">
@@ -235,23 +246,32 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
                         <input
                           id={field.id}
                           type="number"
-                          min={0}
+                          min={isArrears ? undefined : 0}
                           step="any"
                           value={rawVal === 0 ? '' : rawVal}
                           placeholder="0"
                           onChange={(e) => handleNumberChange(field.id, e.target.value)}
                           onWheel={(e) => e.currentTarget.blur()}
                           onKeyDown={(e) => {
-                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            if (
+                              (!isArrears && e.key === '-') ||
+                              e.key === 'e' ||
+                              e.key === 'E'
+                            ) {
                               e.preventDefault();
                             }
                           }}
                           className="w-full min-h-[44px] pl-7 sm:pl-8 pr-2.5 sm:pr-3.5 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20 outline-none font-bold text-sm text-[#0F172A] tabular-nums placeholder:text-slate-400 transition-colors"
                         />
                       </div>
-                      {field.id === 'previousDue' && autoFilledFromMonth && rawVal > 0 && (
+                      {isArrears && autoFilledFromMonth && rawVal > 0 && (
                         <p className="text-[11px] font-medium text-amber-700 mt-1">
                           আগের মাস ({autoFilledFromMonth}) থেকে বকেয়া যুক্ত হয়েছে
+                        </p>
+                      )}
+                      {isArrears && autoFilledFromMonth && rawVal <= -5 && (
+                        <p className="text-[11px] font-semibold text-[#059669] mt-1">
+                          আগের মাস ({autoFilledFromMonth}) থেকে ৳ {Math.abs(rawVal)} অগ্রিম সমন্বয় করা হয়েছে
                         </p>
                       )}
                     </div>
@@ -271,12 +291,23 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
             {/* Itemized Summary */}
             <div className="space-y-2 text-xs sm:text-sm border-b border-[#E2E8F0] pb-4">
               {BILL_FIELDS.map((field) => {
-                const amount = Math.max(0, Number(formData[field.id]) || 0);
+                const rawAmount = Number(formData[field.id]) || 0;
+                const amount =
+                  field.id === 'previousDue' ? rawAmount : Math.max(0, rawAmount);
+                const isCreditAdjustment = field.id === 'previousDue' && amount < 0;
                 return (
                   <div key={field.id} className="flex items-center justify-between text-[#475569]">
-                    <span>{field.label}</span>
-                    <span className="font-semibold text-[#0F172A] tabular-nums">
-                      {formatCurrency(amount)}
+                    <span>
+                      {isCreditAdjustment ? 'বকেয়া / অগ্রিম সমন্বয়' : field.label}
+                    </span>
+                    <span
+                      className={`font-semibold tabular-nums ${
+                        isCreditAdjustment ? 'text-[#059669]' : 'text-[#0F172A]'
+                      }`}
+                    >
+                      {isCreditAdjustment
+                        ? `-${formatCurrency(Math.abs(amount))}`
+                        : formatCurrency(amount)}
                     </span>
                   </div>
                 );
@@ -379,12 +410,16 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
                 </>
               ) : (
                 <>
-                  <FileText className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  {isAdmin && editingReceiptId ? (
+                    <RefreshCw className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <FileText className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
                   <span>
                     {!isAdmin
                       ? 'আনুমানিক হিসাব দেখুন ও প্রিন্ট করুন'
                       : editingReceiptId
-                      ? 'মেমো আপডেট করুন (Update Record)'
+                      ? 'বিল আপডেট করুন'
                       : 'মেমো তৈরি ও সেভ করুন'}
                   </span>
                 </>
