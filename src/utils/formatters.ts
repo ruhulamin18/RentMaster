@@ -28,3 +28,19 @@ const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮'
 export const toBengaliDigits = (val: number | string): string => {
   return String(val).replace(/\d/g, (d) => BN_DIGITS[Number(d)] ?? d);
 };
+
+export const compareFlatAndName = (
+  a: { flatNo?: string; tenantName?: string },
+  b: { flatNo?: string; tenantName?: string }
+): number => {
+  const flatCompare = (a.flatNo || '').localeCompare(b.flatNo || '', undefined, {
+    numeric: true,
+    sensitivity: 'base',
+  });
+  if (flatCompare !== 0) return flatCompare;
+  return (a.tenantName || '').localeCompare(b.tenantName || '');
+};
+
+export const sortReceiptsByFlatAndName = <T extends { flatNo?: string; tenantName?: string }>(
+  items: readonly T[]
+): T[] => [...items].sort((a, b) => compareFlatAndName(a, b));

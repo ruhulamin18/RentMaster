@@ -20,6 +20,7 @@ import {
 } from 'firebase/firestore';
 import firebaseJson from '../../firebase-applet-config.json';
 import { LandlordInfo, Tenant, CalculationResult, ReceiptRecord } from '../types';
+import { sortReceiptsByFlatAndName } from '../utils/formatters';
 
 const firebaseConfig: FirebaseOptions & { firestoreDatabaseId?: string } = {
   apiKey: firebaseJson.apiKey,
@@ -249,7 +250,9 @@ export const subscribeReceipts = (userId: string, callback: (receipts: any[]) =>
   const path = `users/${userId}/receipts`;
   const q = collection(db, path);
   return onSnapshot(q, (snap) => {
-    const receipts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const receipts = sortReceiptsByFlatAndName(
+      snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
+    );
     callback(receipts);
   }, (err) => {
     handleFirestoreError(err, OperationType.GET, path);
@@ -331,21 +334,25 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
       const flatQuery = query(receiptsRef, where('flatNoNorm', '==', termNorm), limit(200));
       const snap = await getDocs(flatQuery);
       const results = snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord));
-      if (results.length > 0) return results;
+      if (results.length > 0) return sortReceiptsByFlatAndName(results);
 
       const allSnap = await getDocs(receiptsRef);
-      return allSnap.docs
-        .map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
-        .filter((r) => {
-          const flatNorm = r.flatNoNorm || normalizeStr(r.flatNo);
-          return flatNorm === termNorm;
-        });
+      return sortReceiptsByFlatAndName(
+        allSnap.docs
+          .map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
+          .filter((r) => {
+            const flatNorm = r.flatNoNorm || normalizeStr(r.flatNo);
+            return flatNorm === termNorm;
+          })
+      );
     }
 
     if (termPhoneSearch && !lFilterRaw) {
       const phoneQuery = query(receiptsRef, where('tenantPhoneNorm', '==', termPhone), limit(200));
       const snap = await getDocs(phoneQuery);
-      return snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord));
+      return sortReceiptsByFlatAndName(
+        snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
+      );
     }
 
     if (isFlatSearch && lFilterRaw) {
@@ -356,7 +363,9 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
         limit(200)
       );
       const snap = await getDocs(combinedQuery);
-      return snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord));
+      return sortReceiptsByFlatAndName(
+        snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
+      );
     }
 
     const snap = await getDocs(receiptsRef);
@@ -366,7 +375,7 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
       return [];
     }
 
-    return all.filter((r: ReceiptRecord) => {
+    const filtered = all.filter((r: ReceiptRecord) => {
       const flatRaw = (r.flatNo || '').toString().toLowerCase();
       const flatNorm = r.flatNoNorm || normalizeStr(flatRaw);
 
@@ -434,6 +443,7 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
 
       return matchesTenant(termRaw, termNorm, termPhone, termPhoneSearch) || (termPhoneSearch && matchesLandlord(termRaw, termNorm, termPhone, termPhoneSearch));
     });
+    return sortReceiptsByFlatAndName(filtered);
   } catch (err) {
     console.error('searchReceipts error:', err);
     return [];

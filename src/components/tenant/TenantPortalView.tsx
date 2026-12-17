@@ -54,7 +54,12 @@ import {
   normalizeDriveFileUrls,
   uploadFileToDrive,
 } from '../../services/driveService';
-import { cleanPhoneNumber, formatCurrency, WHATSAPP_CONTACT_URL } from '../../utils/formatters';
+import {
+  cleanPhoneNumber,
+  formatCurrency,
+  sortReceiptsByFlatAndName,
+  WHATSAPP_CONTACT_URL,
+} from '../../utils/formatters';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { DocType } from '../common/DocumentUploadCard';
 
@@ -518,6 +523,11 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       setIsLoggingIn(false);
     }
   };
+
+  const sortedReceipts = useMemo(
+    () => sortReceiptsByFlatAndName(receipts),
+    [receipts]
+  );
 
   const summary = useMemo(() => {
     const latest = receipts[0] || null;
@@ -1103,7 +1113,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] text-sm">
-                  {receipts.map((rec) => {
+                  {sortedReceipts.map((rec) => {
                     const badge = getStatusBadge(rec);
                     const due = Number(rec.remainingDue) || 0;
                     return (
@@ -1152,7 +1162,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
             {/* Mobile Stacked Cards */}
             <div className="md:hidden divide-y divide-[#E2E8F0]">
-              {receipts.map((rec) => {
+              {sortedReceipts.map((rec) => {
                 const badge = getStatusBadge(rec);
                 const due = Number(rec.remainingDue) || 0;
                 return (

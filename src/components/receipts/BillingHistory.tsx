@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { ReceiptRecord, Tenant } from '../../types';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, sortReceiptsByFlatAndName } from '../../utils/formatters';
 
 interface BillingHistoryProps {
   isAdmin: boolean;
@@ -36,13 +36,18 @@ export const BillingHistory: React.FC<BillingHistoryProps> = ({
 
       groups[monthYear].push({ ...rec, flatNo });
     });
-    return Object.entries(groups).sort((a, b) => {
-      const dateA = new Date(a[0]);
-      const dateB = new Date(b[0]);
-      if (isNaN(dateA.getTime())) return 1;
-      if (isNaN(dateB.getTime())) return -1;
-      return dateB.getTime() - dateA.getTime();
-    });
+    return Object.entries(groups)
+      .map(
+        ([monthYear, recs]) =>
+          [monthYear, sortReceiptsByFlatAndName(recs)] as [string, ReceiptRecord[]]
+      )
+      .sort((a, b) => {
+        const dateA = new Date(a[0]);
+        const dateB = new Date(b[0]);
+        if (isNaN(dateA.getTime())) return 1;
+        if (isNaN(dateB.getTime())) return -1;
+        return dateB.getTime() - dateA.getTime();
+      });
   }, [receipts, tenants]);
 
   return (

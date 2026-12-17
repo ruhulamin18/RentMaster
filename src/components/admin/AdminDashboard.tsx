@@ -21,7 +21,11 @@ import {
   TenantUpdateRequest,
   VacantFlatItem,
 } from '../../types';
-import { formatCurrency, toBengaliDigits } from '../../utils/formatters';
+import {
+  formatCurrency,
+  sortReceiptsByFlatAndName,
+  toBengaliDigits,
+} from '../../utils/formatters';
 
 interface AdminDashboardProps {
   landlord: LandlordInfo;
@@ -232,7 +236,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         ) : (
           <div className="divide-y divide-[#E2E8F0]">
-            {receipts.slice(0, 5).map((rec) => {
+            {sortReceiptsByFlatAndName<ReceiptRecord>(receipts.slice(0, 5)).map((rec) => {
               const due = Math.max(0, Number(rec.remainingDue) || 0);
               return (
                 <div
