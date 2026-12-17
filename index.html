@@ -583,17 +583,22 @@
 
       html :is(
         [class~="ring-[#059669]"],
-        [class~="ring-[#059669]/10"],
-        [class~="ring-[#059669]/15"],
-        [class~="ring-[#059669]/20"],
         [class~="ring-emerald-200"],
-        [class~="ring-emerald-500/10"],
         [class~="ring-emerald-600"],
         [class~="ring-emerald-700"],
         [class~="ring-indigo-500"],
         [class~="ring-indigo-600"]
       ) {
         --tw-ring-color: var(--color-focus) !important;
+      }
+
+      html :is(
+        [class~="ring-[#059669]/10"],
+        [class~="ring-[#059669]/15"],
+        [class~="ring-[#059669]/20"],
+        [class~="ring-emerald-500/10"]
+      ) {
+        --tw-ring-color: var(--color-focus-shadow) !important;
       }
 
       html :is(
@@ -604,13 +609,14 @@
         [class~="focus:ring-[#059669]/15"]:focus,
         [class~="focus:ring-[#059669]/20"]:focus,
         [class~="focus:ring-emerald-500/10"]:focus,
+        [class~="focus:ring-emerald-500/15"]:focus,
         [class~="focus-visible:ring-emerald-600"]:focus-visible,
         [class~="focus-visible:ring-[#059669]"]:focus-visible,
         [class~="focus-within:border-[#059669]"]:focus-within,
         [class~="focus-within:ring-[#059669]/20"]:focus-within
       ) {
         border-color: var(--color-focus) !important;
-        --tw-ring-color: var(--color-focus) !important;
+        --tw-ring-color: var(--color-focus-shadow) !important;
       }
 
       html input[class~="placeholder:text-slate-300"]::placeholder,
@@ -623,8 +629,9 @@
       html input:focus-visible,
       html textarea:focus-visible,
       html select:focus-visible {
-        outline: 2px solid var(--color-focus) !important;
-        outline-offset: 2px;
+        outline: none !important;
+        border-color: var(--color-focus) !important;
+        box-shadow: 0 0 0 2px var(--color-focus-shadow) !important;
       }
 
       html :is(
