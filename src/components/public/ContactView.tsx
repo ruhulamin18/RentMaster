@@ -14,6 +14,7 @@ const DEFAULT_PUBLIC_PROFILE: LandlordInfo = {
   name: 'Hazi Md. Nazrul Islam',
   mobile: '01712011254',
   address: 'Ruppur, Shahzadpur, Sirajganj',
+  postCode: '6770',
 };
 
 export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
@@ -41,6 +42,8 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
     liveProfile?.houseNo || landlord?.houseNo || DEFAULT_PUBLIC_PROFILE.houseNo;
   const address =
     liveProfile?.address || landlord?.address || DEFAULT_PUBLIC_PROFILE.address;
+  const postCode =
+    liveProfile?.postCode || landlord?.postCode || DEFAULT_PUBLIC_PROFILE.postCode;
 
   const cleanMobile = cleanPhoneNumber(mobile) || DEFAULT_PUBLIC_PROFILE.mobile;
   const buildingDisplay = houseNo ? `${houseName} (${houseNo})` : houseName;
@@ -119,6 +122,18 @@ export const ContactView: React.FC<ContactViewProps> = ({ landlord }) => {
                 <div>
                   <p className="text-xs font-medium text-[#475569]">ঠিকানা</p>
                   <p className="text-sm font-semibold text-[#0F172A]">{address}</p>
+                </div>
+              </div>
+            )}
+
+            {postCode && (
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-slate-50 border border-[#E2E8F0] text-[#475569] flex items-center justify-center shrink-0">
+                  <MapPin className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-[#475569]">পোস্ট কোড</p>
+                  <p className="text-sm font-semibold text-[#0F172A] tabular-nums">{postCode}</p>
                 </div>
               </div>
             )}

@@ -24,6 +24,7 @@ export const LANDLORD_DEFAULT: LandlordInfo = {
   houseName: '',
   houseNo: '',
   address: '',
+  postCode: '6770',
   name: '',
   mobile: '',
   defaultGasBill: 0,

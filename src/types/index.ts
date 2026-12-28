@@ -6,6 +6,7 @@ export interface LandlordInfo {
   name: string;
   mobile: string;
   address: string;
+  postCode?: string;
   defaultGasBill?: number;
   defaultGarbageBill?: number;
   defaultWaterBill?: number;

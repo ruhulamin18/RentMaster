@@ -58,7 +58,7 @@ const SUB_TABS: {
 
 const PROFILE_FIELDS: {
   label: string;
-  id: keyof Pick<LandlordInfo, 'houseName' | 'houseNo' | 'name' | 'mobile' | 'address'>;
+  id: keyof Pick<LandlordInfo, 'houseName' | 'houseNo' | 'name' | 'mobile' | 'address' | 'postCode'>;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   placeholder: string;
 }[] = [
@@ -67,6 +67,7 @@ const PROFILE_FIELDS: {
   { label: 'Proprietor / Owner (মালিকের নাম)', id: 'name', icon: User, placeholder: 'যেমন: মোঃ নজরুল ইসলাম' },
   { label: 'Contact Mobile (মোবাইল নম্বর)', id: 'mobile', icon: Phone, placeholder: 'যেমন: ০১৭১২০০০০০' },
   { label: 'Full Location (ঠিকানা)', id: 'address', icon: Map, placeholder: 'যেমন: রূপপুর, শাহজাদপুর, সিরাজগঞ্জ' },
+  { label: 'Post Code (পোস্ট কোড)', id: 'postCode', icon: MapPin, placeholder: 'যেমন: 6770' },
 ];
 
 export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
@@ -95,6 +96,7 @@ export const LandlordProfilePage: React.FC<LandlordProfilePageProps> = ({
       name: ((fd.get('name') as string) || '').trim(),
       mobile: ((fd.get('mobile') as string) || '').trim(),
       address: ((fd.get('address') as string) || '').trim(),
+      postCode: ((fd.get('postCode') as string) || '').trim(),
       defaultGasBill: parseFloat(fd.get('defaultGasBill') as string) || 0,
       defaultGarbageBill: parseFloat(fd.get('defaultGarbageBill') as string) || 0,
       defaultWaterBill: parseFloat(fd.get('defaultWaterBill') as string) || 0,

@@ -48,6 +48,7 @@ export const savePublicBuildingProfile = async (data: LandlordInfo): Promise<voi
       name: data.name || '',
       mobile: data.mobile || '',
       address: data.address || '',
+      postCode: data.postCode || '',
       updatedAt: serverTimestamp(),
     },
     { merge: true }
