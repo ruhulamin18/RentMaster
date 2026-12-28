@@ -23,6 +23,7 @@ import {
 } from '../../types';
 import {
   formatCurrency,
+  getRecordTimestamp,
   sortReceiptsByFlatAndName,
   toBengaliDigits,
 } from '../../utils/formatters';
@@ -61,7 +62,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     const latestByTenant = new Map<string, ReceiptRecord>();
     receipts.forEach((r) => {
       const key = String(r.tenantId || r.flatNo || r.id);
-      if (!latestByTenant.has(key)) {
+      const prev = latestByTenant.get(key);
+      if (
+        !prev ||
+        getRecordTimestamp(r.createdAt, r.paymentDate) >
+          getRecordTimestamp(prev.createdAt, prev.paymentDate)
+      ) {
         latestByTenant.set(key, r);
       }
     });
@@ -70,12 +76,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       0
     );
 
-    const availableVacantCount = vacantFlats.filter((f) => f.isAvailable).length;
+    const activeTenants = tenants.filter((t) => t.status !== 'moved_out');
+    const normalizeFlatKey = (val: string | undefined) =>
+      (val || '').trim().toUpperCase().replace(/\s+/g, '');
+
+    const occupiedFlatSet = new Set(
+      activeTenants.map((t) => normalizeFlatKey(t.flatNo)).filter(Boolean)
+    );
+    const availableVacantFlats = vacantFlats.filter((f) => f.isAvailable);
+    const vacantFlatSet = new Set(
+      availableVacantFlats
+        .map((f) => normalizeFlatKey(f.flatNumber || f.flatNo))
+        .filter((key) => key && !occupiedFlatSet.has(key))
+    );
+
+    const occupiedFlats = occupiedFlatSet.size > 0 ? occupiedFlatSet.size : activeTenants.length;
+    const availableVacantCount = availableVacantFlats.length;
+    const totalFlats = new Set([...occupiedFlatSet, ...vacantFlatSet]).size;
+
     const pendingComplaintsCount = complaints.filter((c) => c.status !== 'resolved').length;
 
     return {
-      totalFlats: tenants.length + availableVacantCount,
-      occupiedFlats: tenants.length,
+      totalFlats,
+      occupiedFlats,
       availableVacantCount,
       latestMonth,
       monthlyCollection,

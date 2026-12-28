@@ -19,8 +19,24 @@ import {
   limit
 } from 'firebase/firestore';
 import firebaseJson from '../../firebase-applet-config.json';
-import { LandlordInfo, Tenant, CalculationResult, ReceiptRecord } from '../types';
+import {
+  ActivityLogItem,
+  CalculationResult,
+  LandlordInfo,
+  ReceiptRecord,
+  TenancyHistoryItem,
+  Tenant,
+} from '../types';
 import { sortReceiptsByFlatAndName } from '../utils/formatters';
+
+export const normalizeFlatId = (flatNo: string): string =>
+  (flatNo || '').trim().toUpperCase().replace(/\s+/g, '');
+
+export const generateTenancyId = (): string => {
+  const ts = Date.now().toString(36).toUpperCase();
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `TN-${ts}-${rand}`;
+};
 
 const firebaseConfig: FirebaseOptions & { firestoreDatabaseId?: string } = {
   apiKey: firebaseJson.apiKey,
@@ -180,7 +196,12 @@ export const subscribeTenants = (userId: string, callback: (tenants: Tenant[]) =
 export const saveTenant = async (userId: string, tenant: Tenant) => {
   const path = `users/${userId}/tenants/${tenant.id}`;
   try {
-    await setDoc(doc(db, path), { ...tenant, ownerId: userId });
+    const cleanPayload = Object.fromEntries(
+      Object.entries({ ...tenant, ownerId: userId }).filter(
+        ([, value]) => value !== undefined
+      )
+    );
+    await setDoc(doc(db, path), cleanPayload);
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
@@ -192,6 +213,65 @@ export const removeTenant = async (userId: string, tenantId: number) => {
     await deleteDoc(doc(db, path));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
+  }
+};
+
+// Tenancy History (users/{userId}/tenancy_history)
+export const subscribeTenancyHistory = (
+  userId: string,
+  callback: (items: TenancyHistoryItem[]) => void
+) => {
+  const path = `users/${userId}/tenancy_history`;
+  const q = collection(db, path);
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<TenancyHistoryItem, 'id'>),
+      }));
+      callback(items);
+    },
+    (err) => {
+      console.warn('Could not subscribe to tenancy_history:', err);
+      callback([]);
+    }
+  );
+};
+
+export const saveTenancyRecord = async (
+  userId: string,
+  record: Omit<TenancyHistoryItem, 'id'>
+) => {
+  const path = `users/${userId}/tenancy_history/${record.tenancyId}`;
+  try {
+    await setDoc(
+      doc(db, path),
+      {
+        ...record,
+        ownerId: userId,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+};
+
+// Activity Logs (users/{userId}/activity_logs)
+export const logAdminActivity = async (
+  userId: string,
+  entry: Omit<ActivityLogItem, 'id' | 'createdAt'>
+) => {
+  const path = `users/${userId}/activity_logs`;
+  try {
+    await addDoc(collection(db, path), {
+      ...entry,
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.warn('Could not write activity log:', err);
   }
 };
 

@@ -86,14 +86,17 @@ export const BillingCalculator: React.FC<BillingCalculatorProps> = ({
 
   const paidAmount = Math.max(0, Number(formData.paidAmount) || 0);
   const remainingDue = liveTotalBill - paidAmount;
+  const activeTenants = useMemo(() => {
+    return tenants.filter((t) => t.status !== 'moved_out');
+  }, [tenants]);
   const sortedTenants = useMemo(() => {
-    return [...tenants].sort((a, b) =>
+    return [...activeTenants].sort((a, b) =>
       (a.flatNo || '').localeCompare(b.flatNo || '', undefined, {
         numeric: true,
         sensitivity: 'base',
       })
     );
-  }, [tenants]);
+  }, [activeTenants]);
   const selectedTenant = tenants.find((t) => t.id === Number(formData.tenantId));
 
   const handleNumberChange = (field: keyof BillData, rawValue: string) => {

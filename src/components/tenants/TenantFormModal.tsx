@@ -26,19 +26,23 @@ import { DocType, DocumentUploadCard } from '../common/DocumentUploadCard';
 interface TenantFormModalProps {
   isOpen: boolean;
   editingTenant: Tenant | null;
+  formerTenants?: Tenant[];
   ownerId: string;
   driveScriptUrl?: string;
   onClose: () => void;
   onSave: (tenant: Tenant) => Promise<void> | void;
+  onReadmitExisting?: (tenant: Tenant) => void;
 }
 
 export const TenantFormModal: React.FC<TenantFormModalProps> = ({
   isOpen,
   editingTenant,
+  formerTenants = [],
   ownerId,
   driveScriptUrl,
   onClose,
   onSave,
+  onReadmitExisting,
 }) => {
   const activeScriptUrl = (driveScriptUrl || DEFAULT_DRIVE_SCRIPT_URL).trim();
 
@@ -49,6 +53,7 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
   const [flatNoVal, setFlatNoVal] = useState('');
   const [nameVal, setNameVal] = useState('');
   const [phoneVal, setPhoneVal] = useState('');
+  const [moveInDateVal, setMoveInDateVal] = useState('');
   const [isSavingTenant, setIsSavingTenant] = useState(false);
 
   const [uploadingDoc, setUploadingDoc] = useState<DocType | null>(null);
@@ -71,6 +76,9 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       setFlatNoVal(editingTenant?.flatNo || '');
       setNameVal(editingTenant?.name || '');
       setPhoneVal(editingTenant?.phone || '');
+      setMoveInDateVal(
+        editingTenant?.moveInDate || new Date().toISOString().slice(0, 10)
+      );
       setUploadError(null);
       setUploadingDoc(null);
       setDeletingDoc(null);
@@ -79,6 +87,15 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
   }, [isOpen, editingTenant]);
 
   if (!isOpen) return null;
+
+  const normalizedPhoneDigits = phoneVal.replace(/\D/g, '').replace(/^88(?=0)/, '');
+  const matchedFormerTenant =
+    !editingTenant && normalizedPhoneDigits.length >= 8
+      ? formerTenants.find((t) => {
+          const p = (t.phone || '').replace(/\D/g, '').replace(/^88(?=0)/, '');
+          return p && p === normalizedPhoneDigits;
+        })
+      : undefined;
 
   const confirmDeleteDocument = async () => {
     if (!docPendingDelete) return;
@@ -90,17 +107,22 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       await deleteFileFromDrive(currentUrl, activeScriptUrl);
       if (docType === 'photo') {
         if (editingTenant) {
-          await saveTenantDocsToCloud(ownerId, flatNoVal, { photoUrl: '' });
+          await saveTenantDocsToCloud(ownerId, flatNoVal, { photoUrl: '' }, editingTenant.id);
         }
         setPhotoUrl('');
       } else if (docType === 'nid') {
         if (editingTenant) {
-          await saveTenantDocsToCloud(ownerId, flatNoVal, { nidUrl: '' });
+          await saveTenantDocsToCloud(ownerId, flatNoVal, { nidUrl: '' }, editingTenant.id);
         }
         setNidUrl('');
       } else {
         const nextOtherDocUrls = editingTenant
-          ? await removeTenantOtherDocFromCloud(ownerId, flatNoVal, currentUrl)
+          ? await removeTenantOtherDocFromCloud(
+              ownerId,
+              flatNoVal,
+              currentUrl,
+              editingTenant.id
+            )
           : otherDocUrls.filter((url) => url !== currentUrl);
         setOtherDocUrls(nextOtherDocUrls);
       }
@@ -166,12 +188,12 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
         );
         if (docType === 'photo') {
           if (editingTenant) {
-            await saveTenantDocsToCloud(ownerId, flatNoVal, { photoUrl: url });
+            await saveTenantDocsToCloud(ownerId, flatNoVal, { photoUrl: url }, editingTenant.id);
           }
           setPhotoUrl(url);
         } else if (docType === 'nid') {
           if (editingTenant) {
-            await saveTenantDocsToCloud(ownerId, flatNoVal, { nidUrl: url });
+            await saveTenantDocsToCloud(ownerId, flatNoVal, { nidUrl: url }, editingTenant.id);
           }
           setNidUrl(url);
         } else {
@@ -180,7 +202,8 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
                 ownerId,
                 flatNoVal,
                 url,
-                nextOtherDocUrls
+                nextOtherDocUrls,
+                editingTenant.id
               )
             : [...nextOtherDocUrls, url];
           setOtherDocUrls(nextOtherDocUrls);
@@ -216,7 +239,8 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
           ownerId,
           flatNoVal,
           url,
-          otherDocUrls
+          otherDocUrls,
+          editingTenant.id
         );
       } catch (err) {
         setUploadError(
@@ -246,6 +270,7 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     }
     const tenantId = editingTenant ? editingTenant.id : Date.now();
     const updated: Tenant = {
+      ...(editingTenant || {}),
       id: tenantId,
       name,
       phone: phone || 'N/A',
@@ -253,10 +278,12 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       flatNo,
       fixedRent,
       fixedWifi,
-      photoUrl: photoUrl.trim() || undefined,
-      nidUrl: nidUrl.trim() || undefined,
+      moveInDate: moveInDateVal || new Date().toISOString().slice(0, 10),
+      status: editingTenant?.status || 'active',
+      ...(photoUrl.trim() ? { photoUrl: photoUrl.trim() } : {}),
+      ...(nidUrl.trim() ? { nidUrl: nidUrl.trim() } : {}),
       otherDocUrls,
-      otherDocUrl: otherDocUrls[0] || undefined,
+      ...(otherDocUrls[0] ? { otherDocUrl: otherDocUrls[0] } : {}),
     };
 
     setIsSavingTenant(true);
@@ -405,6 +432,48 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
               className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] transition-colors"
             />
           </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="tenant-movein" className="text-xs font-semibold text-[#475569] block">
+              প্রবেশের তারিখ (Move-in Date)
+            </label>
+            <input
+              id="tenant-movein"
+              name="moveInDate"
+              type="date"
+              value={moveInDateVal}
+              onChange={(e) => setMoveInDateVal(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] transition-colors"
+            />
+          </div>
+
+          {matchedFormerTenant && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2 text-xs text-amber-900">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    এই মোবাইল নম্বরে প্রাক্তন ভাড়াটিয়া পাওয়া গেছে: {matchedFormerTenant.name}
+                  </p>
+                  <p className="text-amber-800 mt-0.5">
+                    নতুন প্রোফাইল না বানিয়ে তাকে সরাসরি Re-admit করলে তার পুরনো ইতিহাস ও পোর্টাল সক্রিয় থাকবে।
+                  </p>
+                </div>
+              </div>
+              {onReadmitExisting && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onReadmitExisting(matchedFormerTenant);
+                  }}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0"
+                >
+                  Re-admit করুন
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Photo, NID & Others Google Drive Upload Section */}
           <div className="pt-2 border-t border-[#E2E8F0] space-y-3">

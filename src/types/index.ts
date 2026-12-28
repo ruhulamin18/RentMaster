@@ -13,22 +13,76 @@ export interface LandlordInfo {
   driveUploadScriptUrl?: string;
 }
 
+export type TenantStatus = 'active' | 'moved_out';
+export type TenancyStatus = 'active' | 'closed';
+export type FlatStatus = 'occupied' | 'vacant' | 'maintenance';
+
 export interface Tenant {
   id: number;
   name: string;
   address: string;
   phone: string;
   flatNo: string;
+  flatId?: string;
+  tenancyId?: string;
+  status?: TenantStatus;
+  moveInDate?: string;
+  moveOutDate?: string;
+  moveOutNote?: string;
+  previousFlatNos?: string[];
   fixedRent?: number;
   fixedWifi?: number;
   photoUrl?: string;
   nidUrl?: string;
   otherDocUrls?: string[];
   otherDocUrl?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface TenancyHistoryItem {
+  id: string;
+  tenancyId: string;
+  tenantId: number;
+  flatId: string;
+  flatNo: string;
+  tenantName: string;
+  tenantPhone?: string;
+  monthlyRent: number;
+  fixedWifi?: number;
+  moveInDate: string;
+  moveOutDate?: string;
+  moveOutNote?: string;
+  remainingDue?: number;
+  status: TenancyStatus;
+  ownerId: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface ActivityLogItem {
+  id?: string;
+  action:
+    | 'TENANT_CREATED'
+    | 'TENANT_UPDATED'
+    | 'TENANT_MOVED_OUT'
+    | 'TENANT_READMITTED'
+    | 'TENANCY_CREATED'
+    | 'FINAL_SETTLEMENT'
+    | 'FLAT_STATUS_CHANGED';
+  adminId: string;
+  tenantId?: number;
+  tenancyId?: string;
+  flatId?: string;
+  flatNo?: string;
+  description: string;
+  createdAt?: any;
 }
 
 export interface BillData {
   tenantId: number | string;
+  tenancyId?: string;
+  flatId?: string;
   tenantName: string;
   tenantPhone?: string;
   flatNo: string;
@@ -109,8 +163,12 @@ export interface TenantSession {
   mobile: string;
   tenantName: string;
   tenantId?: number | string;
+  tenancyId?: string;
   ownerId?: string;
   photoUrl?: string;
+  status?: TenantStatus;
+  moveInDate?: string;
+  moveOutDate?: string;
 }
 
 export interface TenantUpdateRequest {
@@ -135,6 +193,9 @@ export interface TenantUpdateRequest {
 export interface ComplaintItem {
   id: string;
   ownerId: string;
+  tenantId?: number | string;
+  tenancyId?: string;
+  flatId?: string;
   flatNo: string;
   tenantName: string;
   mobile: string;

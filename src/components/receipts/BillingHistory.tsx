@@ -111,7 +111,12 @@ export const BillingHistory: React.FC<BillingHistoryProps> = ({
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 sm:gap-3">
-                {records.map((rec) => (
+                {records.map((rec) => {
+                  const matchedTenant = tenants.find(
+                    (t) => Number(t.id) === Number(rec.tenantId)
+                  );
+                  const isFormerTenant = matchedTenant?.status === 'moved_out';
+                  return (
                   <div
                     key={rec.id}
                     className="group bg-white rounded-2xl border border-slate-100 p-3.5 sm:px-6 sm:py-5 hover:border-indigo-200 transition-all shadow-sm hover:shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-6"
@@ -124,6 +129,11 @@ export const BillingHistory: React.FC<BillingHistoryProps> = ({
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h4 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">{rec.tenantName}</h4>
+                            {isFormerTenant && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-bold">
+                                প্রাক্তন
+                              </span>
+                            )}
                             {rec.isLatePaid && (Number(rec.remainingDue) || 0) <= 0 && (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
                                 পরিশোধিত (বিলম্বে)
@@ -198,7 +208,8 @@ export const BillingHistory: React.FC<BillingHistoryProps> = ({
                       </div>
                     </div>
                   </div>
-                ))}
+                );
+                })}
               </div>
             </div>
           ))}

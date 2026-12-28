@@ -161,8 +161,10 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   const [isSubmittingComplaint, setIsSubmittingComplaint] = useState(false);
   const [complaintFeedback, setComplaintFeedback] = useState<string | null>(null);
 
+  const isFormerTenant = session?.status === 'moved_out';
+
   const docsStorageKey = session
-    ? `rentmaster_tenant_docs_${session.flatNo}_${cleanPhoneNumber(session.mobile)}`
+    ? `rentmaster_tenant_docs_${session.tenantId ?? session.flatNo}_${cleanPhoneNumber(session.mobile)}`
     : null;
 
   useEffect(() => {
@@ -262,16 +264,27 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
         );
         if (docType === 'photo') {
           nextPhotoUrl = url;
-          await saveTenantDocsToCloud(ownerId, session.flatNo, { photoUrl: url });
+          await saveTenantDocsToCloud(
+            ownerId,
+            session.flatNo,
+            { photoUrl: url, tenantId: session.tenantId },
+            session.tenantId
+          );
         } else if (docType === 'nid') {
           nextNidUrl = url;
-          await saveTenantDocsToCloud(ownerId, session.flatNo, { nidUrl: url });
+          await saveTenantDocsToCloud(
+            ownerId,
+            session.flatNo,
+            { nidUrl: url, tenantId: session.tenantId },
+            session.tenantId
+          );
         } else {
           nextOtherDocUrls = await appendTenantOtherDocToCloud(
             ownerId,
             session.flatNo,
             url,
-            nextOtherDocUrls
+            nextOtherDocUrls,
+            session.tenantId
           );
         }
 
@@ -311,7 +324,12 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       const ownerId = session?.ownerId || receipts[0]?.ownerId || '';
       if (docType === 'other') {
         nextOtherDocUrls = session && ownerId
-          ? await removeTenantOtherDocFromCloud(ownerId, session.flatNo, currentUrl)
+          ? await removeTenantOtherDocFromCloud(
+              ownerId,
+              session.flatNo,
+              currentUrl,
+              session.tenantId
+            )
           : otherDocUrls.filter((url) => url !== currentUrl);
       }
       const next = {
@@ -322,9 +340,19 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       if (session) {
         if (ownerId && docType !== 'other') {
           if (docType === 'photo') {
-            await saveTenantDocsToCloud(ownerId, session.flatNo, { photoUrl: '' });
+            await saveTenantDocsToCloud(
+              ownerId,
+              session.flatNo,
+              { photoUrl: '', tenantId: session.tenantId },
+              session.tenantId
+            );
           } else {
-            await saveTenantDocsToCloud(ownerId, session.flatNo, { nidUrl: '' });
+            await saveTenantDocsToCloud(
+              ownerId,
+              session.flatNo,
+              { nidUrl: '', tenantId: session.tenantId },
+              session.tenantId
+            );
           }
         }
       }
@@ -412,13 +440,25 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
           setNidUrl(cloudDocs.nidUrl);
           setOtherDocUrls(cloudDocs.otherDocUrls);
           persistDocs(cloudDocs);
-          if ((cloudDocs.photoUrl || '') !== (session.photoUrl || '')) {
+          const nextStatus = cloudDocs.tenancyStatus || session.status;
+          const nextMoveOutDate = cloudDocs.moveOutDate ?? session.moveOutDate;
+          const nextMoveInDate = cloudDocs.moveInDate ?? session.moveInDate;
+          if (
+            (cloudDocs.photoUrl || '') !== (session.photoUrl || '') ||
+            nextStatus !== session.status ||
+            nextMoveOutDate !== session.moveOutDate ||
+            nextMoveInDate !== session.moveInDate
+          ) {
             onUpdateSession({
               ...session,
               photoUrl: cloudDocs.photoUrl || undefined,
+              status: nextStatus,
+              moveOutDate: nextMoveOutDate,
+              moveInDate: nextMoveInDate,
             });
           }
-        }
+        },
+        session.tenantId
       );
 
       unsubLive = subscribeTenantReceiptsLive(
@@ -462,22 +502,33 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   }, [session?.tenantName, session?.mobile]);
 
   useEffect(() => {
-    if (!session?.flatNo) {
+    if (!session?.flatNo && session?.tenantId === undefined) {
       setComplaints([]);
       return;
     }
-    const unsub = subscribeTenantComplaints(session.flatNo, setComplaints);
+    const unsub = subscribeTenantComplaints(
+      session.flatNo,
+      setComplaints,
+      session.tenantId,
+      session.mobile
+    );
     return () => unsub();
-  }, [session?.flatNo]);
+  }, [session?.flatNo, session?.tenantId, session?.mobile]);
 
   const handleComplaintSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isFormerTenant) {
+      setComplaintFeedback('প্রাক্তন ভাড়াটিয়া (Read-only Archive) পোর্টাল থেকে নতুন অভিযোগ পাঠানো যাবে না।');
+      return;
+    }
     if (!session || !complaintTitle.trim() || !complaintDesc.trim()) return;
     setIsSubmittingComplaint(true);
     setComplaintFeedback(null);
     try {
       await createComplaint({
         ownerId: session.ownerId || receipts[0]?.ownerId || '',
+        tenantId: session.tenantId,
+        tenancyId: session.tenancyId,
         flatNo: session.flatNo,
         tenantName: session.tenantName,
         mobile: session.mobile,
@@ -546,7 +597,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   const houseName = buildingProfile?.houseName || 'Hazi Vila';
 
   const openEditModal = () => {
-    if (!session) return;
+    if (!session || isFormerTenant) return;
     setEditName(session.tenantName);
     setEditMobile(session.mobile);
     setProfileSaveMessage(null);
@@ -557,6 +608,13 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   const handleSaveProfileInfo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session) return;
+    if (isFormerTenant) {
+      setProfileSaveMessage({
+        type: 'error',
+        text: 'প্রাক্তন ভাড়াটিয়া (Read-only Archive) পোর্টাল থেকে প্রোফাইল পরিবর্তনের রিকোয়েস্ট পাঠানো যাবে না।',
+      });
+      return;
+    }
 
     const trimmedName = editName.trim();
     const trimmedMobile = editMobile.trim();
@@ -971,6 +1029,26 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Former Tenant Read-Only Archive Banner */}
+      {isFormerTenant && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5 flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+          <div className="text-xs sm:text-sm text-amber-900 space-y-0.5">
+            <p className="font-bold">
+              প্রাক্তন ভাড়াটিয়া — Read-only Archive পোর্টাল
+            </p>
+            <p className="text-amber-800">
+              {session.moveOutDate
+                ? `আপনার মেয়াদ ${session.moveOutDate} তারিখে শেষ হয়েছে। `
+                : 'আপনার বসবাসের মেয়াদ শেষ হয়েছে। '}
+              আপনি আপনার সব পুরনো রসিদ, মেমো ও ডকুমেন্ট দেখতে ও ডাউনলোড করতে পারবেন, তবে নতুন অভিযোগ বা তথ্য পরিবর্তনের রিকোয়েস্ট পাঠাতে পারবেন না।
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Section 1: আমার বিল (My Bills) */}
       {activeSection === 'bills' && (

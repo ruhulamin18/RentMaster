@@ -15,6 +15,7 @@ import {
 } from '../types';
 import {
   approveTenantUpdateRequest,
+  createVacantFlat,
   fetchAllVacantFlats,
   rejectTenantUpdateRequest,
   saveTenantDocsToCloud,
@@ -22,6 +23,7 @@ import {
   subscribeAllComplaints,
   subscribeTenantUpdateRequests,
   TenantDocsRecord,
+  updateVacantFlat,
   validateTenantPortalSession,
 } from '../services/publicService';
 import { MONTHS } from '../utils/constants';
@@ -274,12 +276,15 @@ const MainPage: React.FC = () => {
     setLandlord,
     isSavingLandlord,
     tenants,
+    tenancyHistory,
     receipts,
     isLoadingReceipts,
     handleSignIn,
     logout,
     handleUpdateLandlord,
     handleSaveTenant,
+    handleMoveOutTenant,
+    handleReadmitTenant,
     handleDeleteTenant,
     handleSaveOrUpdateReceipt,
     handleDeleteReceipt,
@@ -459,16 +464,19 @@ const MainPage: React.FC = () => {
     }
   }, [isAuthReady, isTenantSessionVerified, userRole, activeTab, settingsSubTab, tenantSession]);
   const tenantsWithDocuments = useMemo(() => {
-    const docsByFlat = new Map<string, TenantDocsRecord>(
-      tenantDocs.map(
-        (tenantDoc): [string, TenantDocsRecord] => [
-          normalizeStr(tenantDoc.flatNo),
-          tenantDoc,
-        ]
-      )
-    );
+    const docsByTenantId = new Map<string, TenantDocsRecord>();
+    const legacyDocsByFlat = new Map<string, TenantDocsRecord>();
+    tenantDocs.forEach((tenantDoc) => {
+      if (tenantDoc.tenantId !== undefined && tenantDoc.tenantId !== null && String(tenantDoc.tenantId).trim() !== '') {
+        docsByTenantId.set(String(tenantDoc.tenantId), tenantDoc);
+      } else {
+        legacyDocsByFlat.set(normalizeStr(tenantDoc.flatNo), tenantDoc);
+      }
+    });
     return tenants.map((tenant) => {
-      const docs = docsByFlat.get(normalizeStr(tenant.flatNo));
+      const docs =
+        docsByTenantId.get(String(tenant.id)) ||
+        legacyDocsByFlat.get(normalizeStr(tenant.flatNo));
       if (!docs) return tenant;
       return {
         ...tenant,
@@ -534,6 +542,50 @@ const MainPage: React.FC = () => {
     };
   }, [userRole, user?.uid]);
 
+  // Auto-sync tenantName & phone to tenant_docs so new tenants without receipts can log in immediately
+  const syncedTenantMetaRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!isAdmin || !user?.uid || tenants.length === 0) return;
+    tenants.forEach((t) => {
+      const phoneClean = t.phone && t.phone !== 'N/A' ? t.phone.trim() : '';
+      if (!t.flatNo || !phoneClean) return;
+      const syncKey = `${t.id}:${t.flatNo}:${phoneClean}:${t.status || 'active'}`;
+      if (syncedTenantMetaRef.current.has(syncKey)) return;
+
+      const existingDoc = tenantDocs.find(
+        (d) => d.tenantId !== undefined && String(d.tenantId) === String(t.id)
+      );
+      if (
+        existingDoc &&
+        existingDoc.phone === phoneClean &&
+        existingDoc.tenantName === t.name &&
+        existingDoc.tenancyStatus === (t.status || 'active')
+      ) {
+        syncedTenantMetaRef.current.add(syncKey);
+        return;
+      }
+
+      syncedTenantMetaRef.current.add(syncKey);
+      saveTenantDocsToCloud(
+        user.uid,
+        t.flatNo,
+        {
+          tenantId: t.id,
+          tenantName: t.name,
+          phone: phoneClean,
+          ...(t.tenancyId ? { tenancyId: t.tenancyId } : {}),
+          tenancyStatus: t.status || 'active',
+          moveInDate: t.moveInDate || '',
+          moveOutDate: t.moveOutDate || '',
+        },
+        t.id
+      ).catch((err) => {
+        console.warn('Auto-sync tenant login metadata failed:', err);
+        syncedTenantMetaRef.current.delete(syncKey);
+      });
+    });
+  }, [isAdmin, user?.uid, tenants, tenantDocs]);
+
   useEffect(() => {
     if (
       isAdmin &&
@@ -562,8 +614,12 @@ const MainPage: React.FC = () => {
       mobile: tenant.phone,
       tenantName: tenant.name,
       tenantId: tenant.id,
+      tenancyId: tenant.tenancyId,
       ownerId: user.uid,
       photoUrl: tenant.photoUrl,
+      status: tenant.status || 'active',
+      moveInDate: tenant.moveInDate,
+      moveOutDate: tenant.moveOutDate,
     });
     setActiveTabState('tenant-portal');
     window.history.pushState({ tab: 'tenant-portal' }, '', TAB_TO_PATH['tenant-portal']);
@@ -1016,15 +1072,22 @@ const MainPage: React.FC = () => {
                 isAdmin={isAdmin}
                 ownerId={user?.uid || ''}
                 tenants={tenantsWithDocuments}
+                tenancyHistory={tenancyHistory}
+                receipts={receipts}
                 driveScriptUrl={landlord.driveUploadScriptUrl}
                 updateRequests={updateRequests}
                 onApproveUpdateRequest={async (req) => {
                   if (!user?.uid) return;
                   await approveTenantUpdateRequest(user.uid, req);
-                  const matchedTenant = tenants.find(
-                    (t) =>
-                      (req.tenantId !== undefined && Number(t.id) === Number(req.tenantId)) ||
-                      (t.flatNo || '').trim().toUpperCase() === (req.flatNo || '').trim().toUpperCase()
+                  const hasReqTenantId =
+                    req.tenantId !== undefined &&
+                    req.tenantId !== null &&
+                    String(req.tenantId).trim() !== '';
+                  const matchedTenant = tenants.find((t) =>
+                    hasReqTenantId
+                      ? String(t.id) === String(req.tenantId)
+                      : (t.flatNo || '').trim().toUpperCase() ===
+                        (req.flatNo || '').trim().toUpperCase()
                   );
                   if (matchedTenant) {
                     await handleSaveTenant({
@@ -1050,22 +1113,100 @@ const MainPage: React.FC = () => {
                     const isExistingTenant = tenants.some(
                       (tenant) => String(tenant.id) === String(updatedTenant.id)
                     );
-                    await saveTenantDocsToCloud(user.uid, updatedTenant.flatNo, {
-                      photoUrl: updatedTenant.photoUrl || '',
-                      nidUrl: updatedTenant.nidUrl || '',
-                      ...(!isExistingTenant
-                        ? {
-                            otherDocUrls: normalizeDriveFileUrls(
-                              updatedTenant.otherDocUrls,
-                              updatedTenant.otherDocUrl
-                            ),
-                          }
-                        : {}),
-                    });
+                    await saveTenantDocsToCloud(
+                      user.uid,
+                      updatedTenant.flatNo,
+                      {
+                        tenantId: updatedTenant.id,
+                        tenantName: updatedTenant.name,
+                        phone: updatedTenant.phone && updatedTenant.phone !== 'N/A' ? updatedTenant.phone : '',
+                        ...(updatedTenant.tenancyId ? { tenancyId: updatedTenant.tenancyId } : {}),
+                        tenancyStatus: updatedTenant.status || 'active',
+                        moveInDate: updatedTenant.moveInDate || '',
+                        photoUrl: updatedTenant.photoUrl || '',
+                        nidUrl: updatedTenant.nidUrl || '',
+                        ...(!isExistingTenant
+                          ? {
+                              otherDocUrls: normalizeDriveFileUrls(
+                                updatedTenant.otherDocUrls,
+                                updatedTenant.otherDocUrl
+                              ),
+                            }
+                          : {}),
+                      },
+                      updatedTenant.id
+                    );
+
+                    // If this flat was listed as To-Let, mark it unavailable automatically
+                    if (!isExistingTenant && (updatedTenant.status || 'active') === 'active') {
+                      try {
+                        const targetKey = updatedTenant.flatNo.trim().toUpperCase().replace(/\s+/g, '');
+                        const allVacant = await fetchAllVacantFlats();
+                        const matchingVacant = allVacant.filter(
+                          (v) =>
+                            v.isAvailable &&
+                            (v.flatNumber || v.flatNo || '').trim().toUpperCase().replace(/\s+/g, '') === targetKey
+                        );
+                        if (matchingVacant.length > 0) {
+                          await Promise.all(
+                            matchingVacant.map((v) => updateVacantFlat(v.id, { isAvailable: false }))
+                          );
+                          const nextVacant = await fetchAllVacantFlats();
+                          setVacantFlats(nextVacant);
+                        }
+                      } catch (err) {
+                        console.warn('Could not auto-clear vacant flat:', err);
+                      }
+                    }
                   }
                 }}
+                onMoveOutTenant={async ({
+                  tenant,
+                  moveOutDate,
+                  moveOutNote,
+                  remainingDue,
+                  settleDue,
+                  addToVacant,
+                }) => {
+                  await handleMoveOutTenant({
+                    tenant,
+                    moveOutDate,
+                    moveOutNote,
+                    remainingDue,
+                    settleDue,
+                  });
+                  if (addToVacant) {
+                    try {
+                      const targetKey = (tenant.flatNo || '').trim().toUpperCase().replace(/\s+/g, '');
+                      const allVacant = await fetchAllVacantFlats();
+                      const existing = allVacant.find(
+                        (v) =>
+                          (v.flatNumber || v.flatNo || '').trim().toUpperCase().replace(/\s+/g, '') === targetKey
+                      );
+                      const payload = {
+                        flatNo: tenant.flatNo,
+                        flatNumber: tenant.flatNo,
+                        rent: Number(tenant.fixedRent) || 0,
+                        rentAmount: Number(tenant.fixedRent) || 0,
+                        details: `ভাড়াটিয়া বিদায় (${moveOutDate}) — খালি হয়েছে।`,
+                        isAvailable: true,
+                      };
+                      if (existing) {
+                        await updateVacantFlat(existing.id, payload);
+                      } else {
+                        await createVacantFlat(payload);
+                      }
+                      const nextVacant = await fetchAllVacantFlats();
+                      setVacantFlats(nextVacant);
+                    } catch (err) {
+                      console.warn('Could not auto-add vacant flat:', err);
+                    }
+                  }
+                }}
+                onReadmitTenant={handleReadmitTenant}
                 onRequestDeleteTenant={setTenantToDelete}
                 onViewTenantPortal={handleViewTenantPortal}
+                onViewReceipt={setViewingReceipt}
               />
             )}
 
