@@ -5,6 +5,8 @@ import { AlertTriangle, CheckCircle2, Home, Info, LogOut, ReceiptText, ShieldChe
 import { ReceiptRecord, Tenant } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 
+import { ConfirmModal } from '../common/ConfirmModal';
+
 interface MoveOutModalProps {
   tenant: Tenant | null;
   outstandingDue: number;
@@ -32,6 +34,7 @@ export const MoveOutModal: React.FC<MoveOutModalProps> = ({
   const [settleDue, setSettleDue] = useState(false);
   const [addToVacant, setAddToVacant] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showFinalConfirm, setShowFinalConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,6 +43,7 @@ export const MoveOutModal: React.FC<MoveOutModalProps> = ({
       setMoveOutNote('');
       setSettleDue(false);
       setAddToVacant(true);
+      setShowFinalConfirm(false);
       setError(null);
     }
   }, [tenant]);
@@ -52,7 +56,7 @@ export const MoveOutModal: React.FC<MoveOutModalProps> = ({
     document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSubmitting) onClose();
+      if (e.key === 'Escape' && !isSubmitting && !showFinalConfirm) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
@@ -60,7 +64,7 @@ export const MoveOutModal: React.FC<MoveOutModalProps> = ({
       document.body.style.paddingRight = prevPaddingRight;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [tenant, isSubmitting, onClose]);
+  }, [tenant, isSubmitting, showFinalConfirm, onClose]);
 
   if (!tenant || typeof document === 'undefined') return null;
 
@@ -68,12 +72,18 @@ export const MoveOutModal: React.FC<MoveOutModalProps> = ({
   const hasCredit = outstandingDue < 0;
   const creditAmount = Math.abs(outstandingDue);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!moveOutDate) {
       setError('বিদায়ের তারিখ নির্বাচন করা বাধ্যতামূলক।');
       return;
     }
+    setError(null);
+    setShowFinalConfirm(true);
+  };
+
+  const executeMoveOut = async () => {
+    setShowFinalConfirm(false);
     setIsSubmitting(true);
     setError(null);
     try {
@@ -307,6 +317,26 @@ export const MoveOutModal: React.FC<MoveOutModalProps> = ({
           </div>
         </form>
       </motion.div>
+
+      <ConfirmModal
+        isOpen={showFinalConfirm}
+        title="Move Out নিশ্চিতকরণ"
+        description={
+          <>
+            আপনি কি নিশ্চিত যে{' '}
+            <span className="font-extrabold text-slate-900">
+              {tenant.name} (ফ্ল্যাট {tenant.flatNo})
+            </span>
+            -কে Move Out করতে চান? তার সব রসিদ ও ইতিহাস Archive হিসেবে সংরক্ষিত থাকবে।
+          </>
+        }
+        confirmLabel="হ্যাঁ, Move Out করুন"
+        cancelLabel="বাতিল (Cancel)"
+        variant="warning"
+        icon={<LogOut className="w-7 h-7" strokeWidth={2} />}
+        onConfirm={executeMoveOut}
+        onCancel={() => setShowFinalConfirm(false)}
+      />
     </div>,
     document.body
   );

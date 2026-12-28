@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 
 interface ConfirmModalProps {
@@ -24,16 +25,37 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   onCancel,
 }) => {
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onCancel]);
+
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const iconBgClass =
     variant === 'warning'
       ? 'bg-amber-50 text-amber-500'
       : 'bg-rose-50 text-rose-500';
 
-  return (
+  const confirmBtnClass =
+    variant === 'warning'
+      ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-100'
+      : 'bg-rose-600 hover:bg-rose-700 shadow-rose-100';
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md no-print"
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md no-print"
+      role="dialog"
+      aria-modal="true"
       onClick={(event) => {
         if (event.target === event.currentTarget) onCancel();
       }}
@@ -58,19 +80,20 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl font-bold text-xs transition-all"
+            className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl font-bold text-xs transition-all cursor-pointer"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-3 rounded-xl font-bold text-xs shadow-lg shadow-rose-100 transition-all"
+            className={`flex-1 ${confirmBtnClass} text-white py-3 rounded-xl font-bold text-xs shadow-lg transition-all cursor-pointer`}
           >
             {confirmLabel}
           </button>
         </div>
       </motion.div>
-    </div>
+    </div>,
+    document.body
   );
 };

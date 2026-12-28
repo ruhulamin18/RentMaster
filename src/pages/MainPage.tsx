@@ -480,10 +480,12 @@ const MainPage: React.FC = () => {
       if (!docs) return tenant;
       return {
         ...tenant,
-        ...(docs.photoUrl !== undefined ? { photoUrl: docs.photoUrl } : {}),
-        ...(docs.nidUrl !== undefined ? { nidUrl: docs.nidUrl } : {}),
-        ...(docs.otherDocUrls !== undefined ? { otherDocUrls: docs.otherDocUrls } : {}),
-        ...(docs.otherDocUrl !== undefined ? { otherDocUrl: docs.otherDocUrl } : {}),
+        ...(docs.photoUrl ? { photoUrl: docs.photoUrl } : {}),
+        ...(docs.nidUrl ? { nidUrl: docs.nidUrl } : {}),
+        ...(docs.otherDocUrls && docs.otherDocUrls.length > 0
+          ? { otherDocUrls: docs.otherDocUrls }
+          : {}),
+        ...(docs.otherDocUrl ? { otherDocUrl: docs.otherDocUrl } : {}),
       };
     });
   }, [tenantDocs, tenants]);
@@ -964,11 +966,11 @@ const MainPage: React.FC = () => {
       />
 
       {isTenantPreviewMode && activeTenantSession && (
-        <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/80 dark:text-emerald-100">
+        <div className="border-b border-emerald-200 bg-emerald-50 px-3 py-2.5 text-emerald-950">
           <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
-            <p className="text-xs sm:text-sm font-medium">
+            <p className="text-xs sm:text-sm font-medium text-emerald-950">
               আপনি অ্যাডমিন হিসেবে{' '}
-              <span className="font-semibold dark:text-emerald-300">
+              <span className="font-bold text-emerald-800">
                 {activeTenantSession.tenantName} (ফ্ল্যাট {activeTenantSession.flatNo})
               </span>
               -এর পোর্টাল দেখছেন।
@@ -976,7 +978,7 @@ const MainPage: React.FC = () => {
             <button
               type="button"
               onClick={handleReturnFromTenantPreview}
-              className="shrink-0 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+              className="shrink-0 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-900 transition-colors hover:bg-emerald-100 cursor-pointer"
             >
               অ্যাডমিন পোর্টালে ফিরে যান
             </button>
@@ -1127,6 +1129,10 @@ const MainPage: React.FC = () => {
                     const isExistingTenant = tenants.some(
                       (tenant) => String(tenant.id) === String(updatedTenant.id)
                     );
+                    const docUrlsToSave = normalizeDriveFileUrls(
+                      updatedTenant.otherDocUrls,
+                      updatedTenant.otherDocUrl
+                    );
                     await saveTenantDocsToCloud(
                       user.uid,
                       updatedTenant.flatNo,
@@ -1137,15 +1143,10 @@ const MainPage: React.FC = () => {
                         ...(updatedTenant.tenancyId ? { tenancyId: updatedTenant.tenancyId } : {}),
                         tenancyStatus: updatedTenant.status || 'active',
                         moveInDate: updatedTenant.moveInDate || '',
-                        photoUrl: updatedTenant.photoUrl || '',
-                        nidUrl: updatedTenant.nidUrl || '',
-                        ...(!isExistingTenant
-                          ? {
-                              otherDocUrls: normalizeDriveFileUrls(
-                                updatedTenant.otherDocUrls,
-                                updatedTenant.otherDocUrl
-                              ),
-                            }
+                        ...(updatedTenant.photoUrl ? { photoUrl: updatedTenant.photoUrl } : {}),
+                        ...(updatedTenant.nidUrl ? { nidUrl: updatedTenant.nidUrl } : {}),
+                        ...(!isExistingTenant && docUrlsToSave.length > 0
+                          ? { otherDocUrls: docUrlsToSave }
                           : {}),
                       },
                       updatedTenant.id
