@@ -275,6 +275,23 @@ export const logAdminActivity = async (
   }
 };
 
+const stripUndefinedDeep = (obj: any): any => {
+  if (obj === null || obj === undefined) return obj;
+  if (typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(stripUndefinedDeep);
+  // Preserve Firestore FieldValue / Timestamp / Date instances
+  if (obj instanceof Date || typeof obj.toDate === 'function' || '_methodName' in obj) {
+    return obj;
+  }
+  const clean: Record<string, any> = {};
+  Object.entries(obj).forEach(([key, value]) => {
+    if (value !== undefined) {
+      clean[key] = stripUndefinedDeep(value);
+    }
+  });
+  return clean;
+};
+
 // Receipts
 export const saveReceipt = async (userId: string, result: CalculationResult, landlordInfo?: LandlordInfo) => {
   const path = `users/${userId}/receipts`;
@@ -284,7 +301,8 @@ export const saveReceipt = async (userId: string, result: CalculationResult, lan
       info = await getLandlordInfo(userId) || undefined;
     }
 
-    const normalizedResult = {
+    const cleanInfo = info ? stripUndefinedDeep(info) : null;
+    const normalizedResult = stripUndefinedDeep({
       ...result,
       flatNoNorm: normalizeStr(result.flatNo),
       tenantNameNorm: normalizeStr(result.tenantName),
@@ -293,21 +311,24 @@ export const saveReceipt = async (userId: string, result: CalculationResult, lan
       houseNoNorm: normalizeStr(info?.houseNo),
       landlordNameNorm: normalizeStr(info?.name),
       landlordMobileNorm: normalizePhone(info?.mobile || ''),
-    };
+    });
 
-    const existingQuery = query(
-      collection(db, path),
-      where('tenantId', '==', result.tenantId),
-      where('rentMonth', '==', result.rentMonth),
-      limit(1)
-    );
-    const existingSnap = await getDocs(existingQuery);
-    const existingDoc = existingSnap.docs[0];
+    let existingDoc: any = undefined;
+    if (result.tenantId !== undefined && result.tenantId !== null && String(result.tenantId).trim() !== '') {
+      const existingQuery = query(
+        collection(db, path),
+        where('tenantId', '==', result.tenantId),
+        where('rentMonth', '==', result.rentMonth),
+        limit(1)
+      );
+      const existingSnap = await getDocs(existingQuery);
+      existingDoc = existingSnap.docs[0];
+    }
 
     if (existingDoc) {
       await updateDoc(doc(db, `${path}/${existingDoc.id}`), {
         ...normalizedResult,
-        landlordInfo: info || null,
+        landlordInfo: cleanInfo,
         ownerId: userId,
         updatedAt: serverTimestamp()
       });
@@ -315,7 +336,7 @@ export const saveReceipt = async (userId: string, result: CalculationResult, lan
     } else {
       const ref = await addDoc(collection(db, path), {
         ...normalizedResult,
-        landlordInfo: info || null,
+        landlordInfo: cleanInfo,
         ownerId: userId,
         createdAt: serverTimestamp()
       });
@@ -323,6 +344,7 @@ export const saveReceipt = async (userId: string, result: CalculationResult, lan
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
+    throw err;
   }
 };
 
@@ -352,7 +374,7 @@ export const updateReceipt = async (userId: string, receiptId: string, data: Par
   const path = `users/${userId}/receipts/${receiptId}`;
   try {
     const { id, ...updateData } = data as any;
-    const normalized = {
+    const normalized = stripUndefinedDeep({
       ...updateData,
       flatNoNorm: normalizeStr(updateData.flatNo),
       tenantNameNorm: normalizeStr(updateData.tenantName),
@@ -361,10 +383,11 @@ export const updateReceipt = async (userId: string, receiptId: string, data: Par
       houseNoNorm: normalizeStr(updateData.landlordInfo?.houseNo),
       landlordNameNorm: normalizeStr(updateData.landlordInfo?.name),
       landlordMobileNorm: normalizePhone(updateData.landlordInfo?.mobile || ''),
-    };
+    });
     await updateDoc(doc(db, path), normalized);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
   }
 };
 

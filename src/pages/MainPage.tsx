@@ -673,16 +673,17 @@ const MainPage: React.FC = () => {
 
   const findExistingReceipt = (
     tenantId: number | string,
-    flatNo: string,
+    _flatNo: string,
     rentMonth: string
   ): ReceiptRecord | undefined => {
     if (!isAdmin || !tenantId || !rentMonth) return undefined;
     const monthNorm = rentMonth.trim().toLowerCase();
-    const flatNorm = (flatNo || '').trim().toLowerCase();
     return receipts.find((r) => {
       const sameTenant =
-        Number(r.tenantId) === Number(tenantId) ||
-        (r.flatNo && flatNorm && r.flatNo.trim().toLowerCase() === flatNorm);
+        r.tenantId !== undefined &&
+        r.tenantId !== null &&
+        String(r.tenantId).trim() !== '' &&
+        String(r.tenantId) === String(tenantId);
       const sameMonth = (r.rentMonth || '').trim().toLowerCase() === monthNorm;
       return sameTenant && sameMonth;
     });
@@ -731,10 +732,10 @@ const MainPage: React.FC = () => {
       const tenantHistory = receipts
         .filter((r) => {
           const sameTenant =
-            Number(r.tenantId) === Number(tenantIdValue) ||
-            (r.flatNo &&
-              tenant?.flatNo &&
-              r.flatNo.trim().toLowerCase() === tenant.flatNo.trim().toLowerCase());
+            r.tenantId !== undefined &&
+            r.tenantId !== null &&
+            String(r.tenantId).trim() !== '' &&
+            String(r.tenantId) === String(tenantIdValue);
           const notCurrentMonth =
             (r.rentMonth || '').trim().toLowerCase() !==
             targetMonth.trim().toLowerCase();
@@ -832,8 +833,14 @@ const MainPage: React.FC = () => {
       ? tenants.find((t) => Number(t.id) === Number(formData.tenantId))
       : undefined;
 
+    const normalizedTenantId =
+      isAdmin && formData.tenantId !== '' && !isNaN(Number(formData.tenantId))
+        ? Number(formData.tenantId)
+        : formData.tenantId;
+
     const finalData = {
       ...formData,
+      tenantId: normalizedTenantId,
       tenantName: isAdmin ? formData.tenantName : 'আনুমানিক হিসাব (Estimate)',
       flatNo: isAdmin ? formData.flatNo || selectedTenantObj?.flatNo || '' : 'ESTIMATE',
       tenantPhone: isAdmin ? selectedTenantObj?.phone || '' : '',
@@ -855,10 +862,10 @@ const MainPage: React.FC = () => {
 
     const existingReceipt = receipts.find((r) => {
       const sameTenant =
-        Number(r.tenantId) === Number(formData.tenantId) ||
-        (r.flatNo &&
-          formData.flatNo &&
-          r.flatNo.trim().toLowerCase() === formData.flatNo.trim().toLowerCase());
+        r.tenantId !== undefined &&
+        r.tenantId !== null &&
+        String(r.tenantId).trim() !== '' &&
+        String(r.tenantId) === String(formData.tenantId);
       const sameMonth =
         (r.rentMonth || '').trim().toLowerCase() === (formData.rentMonth || '').trim().toLowerCase();
       return sameTenant && sameMonth;
@@ -872,6 +879,13 @@ const MainPage: React.FC = () => {
     setIsCalculating(true);
     try {
       await handleSaveOrUpdateReceipt(calcResult, targetReceiptId, existingReceipt?.createdAt);
+    } catch (err) {
+      console.error('Failed to save receipt:', err);
+      alert(
+        err instanceof Error
+          ? `বিল সেভ করতে সমস্যা হয়েছে: ${err.message}`
+          : 'বিল সেভ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+      );
     } finally {
       setIsCalculating(false);
     }
