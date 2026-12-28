@@ -280,6 +280,23 @@ export const useAuthAndData = () => {
   const handleSaveTenant = async (updated: Tenant) => {
     const isExisting = tenants.some((t) => t.id === updated.id);
     const flatId = normalizeFlatId(updated.flatNo);
+    const nextStatus = updated.status || 'active';
+
+    if (nextStatus !== 'moved_out') {
+      const targetFlatKey = (updated.flatNo || '').trim().toUpperCase().replace(/\s+/g, '');
+      const occupyingTenant = tenants.find(
+        (t) =>
+          t.status !== 'moved_out' &&
+          Number(t.id) !== Number(updated.id) &&
+          (t.flatNo || '').trim().toUpperCase().replace(/\s+/g, '') === targetFlatKey
+      );
+      if (occupyingTenant) {
+        throw new Error(
+          `ফ্ল্যাট ${updated.flatNo.trim().toUpperCase()} ফাঁকা নেই! এখানে ইতিমধ্যেই ${occupyingTenant.name} আছেন। আগে তাকে Move Out করুন অথবা অন্য ফ্ল্যাট নম্বর দিন।`
+        );
+      }
+    }
+
     const tenancyId = updated.tenancyId || (isExisting ? undefined : generateTenancyId());
     const moveInDate =
       updated.moveInDate || (isExisting ? undefined : new Date().toISOString().slice(0, 10));
@@ -287,7 +304,7 @@ export const useAuthAndData = () => {
     const enriched: Tenant = {
       ...updated,
       flatId,
-      status: updated.status || 'active',
+      status: nextStatus,
       ...(tenancyId ? { tenancyId } : {}),
       ...(moveInDate ? { moveInDate } : {}),
     };

@@ -26,6 +26,7 @@ import { DocType, DocumentUploadCard } from '../common/DocumentUploadCard';
 interface TenantFormModalProps {
   isOpen: boolean;
   editingTenant: Tenant | null;
+  activeTenants?: Tenant[];
   formerTenants?: Tenant[];
   ownerId: string;
   driveScriptUrl?: string;
@@ -37,6 +38,7 @@ interface TenantFormModalProps {
 export const TenantFormModal: React.FC<TenantFormModalProps> = ({
   isOpen,
   editingTenant,
+  activeTenants = [],
   formerTenants = [],
   ownerId,
   driveScriptUrl,
@@ -87,6 +89,18 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
   }, [isOpen, editingTenant]);
 
   if (!isOpen) return null;
+
+  const normalizeFlatKey = (val: string) =>
+    (val || '').trim().toUpperCase().replace(/\s+/g, '');
+  const currentFlatKey = normalizeFlatKey(flatNoVal);
+  const occupyingTenant = currentFlatKey
+    ? activeTenants.find(
+        (t) =>
+          t.status !== 'moved_out' &&
+          Number(t.id) !== Number(editingTenant?.id) &&
+          normalizeFlatKey(t.flatNo) === currentFlatKey
+      )
+    : undefined;
 
   const normalizedPhoneDigits = phoneVal.replace(/\D/g, '').replace(/^88(?=0)/, '');
   const matchedFormerTenant =
@@ -268,6 +282,11 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       alert('ফ্ল্যাট নম্বর এবং ভাড়াটিয়ার নাম দেওয়া বাধ্যতামূলক!');
       return;
     }
+    if (occupyingTenant) {
+      const msg = `ফ্ল্যাট ${flatNo} ফাঁকা নেই! এখানে ইতিমধ্যেই ${occupyingTenant.name} আছেন। আগে তাকে Move Out করুন অথবা অন্য ফ্ল্যাট নম্বর দিন।`;
+      setUploadError(msg);
+      return;
+    }
     const tenantId = editingTenant ? editingTenant.id : Date.now();
     const updated: Tenant = {
       ...(editingTenant || {}),
@@ -353,8 +372,14 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
                 onChange={(e) => setFlatNoVal(e.target.value.toUpperCase())}
                 placeholder="যেমন: 2A"
                 required
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15 outline-none font-semibold text-sm text-[#0F172A] transition-colors"
+                className={`w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F8FAFC] border outline-none font-semibold text-sm text-[#0F172A] transition-colors ${occupyingTenant ? 'border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15' : 'border-[#E2E8F0] focus:bg-white focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/15'}`}
               />
+              {occupyingTenant && (
+                <p className="text-[11px] font-semibold text-rose-600 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>ফ্ল্যাট {flatNoVal} ফাঁকা নেই ({occupyingTenant.name})</span>
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">

@@ -878,6 +878,7 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
       <TenantFormModal
         isOpen={Boolean(editingTenant || isAdding)}
         editingTenant={editingTenant}
+        activeTenants={activeTenants}
         formerTenants={formerTenants}
         ownerId={ownerId}
         driveScriptUrl={driveScriptUrl}
