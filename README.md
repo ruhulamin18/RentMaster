@@ -106,9 +106,9 @@ flowchart TB
 - Use **View as Tenant** to preview any tenant's portal and return to the admin workspace.
 - Calculate monthly rent and utility bills, save or update receipts matched by `tenantId`, and settle prior unpaid balances.
 - Generate and export digital rent receipt/memo JPG images with **Paid**, **Due**, **Advance/Refund**, and **Late Paid** status indicators.
-- Filter full billing history including receipts for moved-out tenants (`????????` badge).
+- Filter full billing history including receipts for moved-out tenants (`প্রাক্তন` badge).
 - Review and approve or reject tenant profile update requests.
-- Manage tenant complaints (`pending` ? `in_progress` ? `resolved`), notices, vacant flats, and building rules.
+- Manage tenant complaints (`pending` → `in_progress` → `resolved`), notices, vacant flats, and building rules.
 - Protect destructive actions (Logout, Delete, Move Out) with a unified portal-rendered confirmation dialog (`ConfirmModal`).
 - Manage tenant photos, NID/identity files (image or PDF), and unlimited **Other Documents** via Google Drive.
 
@@ -117,7 +117,7 @@ flowchart TB
 ### Tenant Portal
 - Log in by matching a flat number and mobile number against Firestore rent receipts, with a `tenant_docs` fallback for newly added tenants who do not yet have a receipt.
 - Revalidate the browser session against the latest matching Firestore records.
-- View billing summaries, payment history, and itemized receipts with clear balance labels (**?????** for due, **???? ????** for refundable credit, and **????? ????** for settled).
+- View billing summaries, payment history, and itemized receipts with clear balance labels (**পাওনা** for due, **ফেরত পাবে** for refundable credit, and **হিসাব সমান** for settled).
 - Submit profile name/mobile update requests for admin approval.
 - Submit complaints and track their resolution status.
 - Manage documents synced through Google Apps Script and Google Drive:
@@ -131,14 +131,14 @@ flowchart TB
 flowchart LR
     A["New Tenant<br/>(active)"] --> B["Occupied Flat<br/>(Active Tenancy)"]
     B --> C["Monthly Billing<br/>(Calculator & Receipts)"]
-    C --> DremainingDue
-    D -- "> 0" --> D1["?????<br/>(Due)"]
-    D -- "< 0" --> D2["???? ????<br/>(Refundable Credit)"]
-    D -- "= 0" --> D3["????? ????<br/>(Settled)"]
+    C --> D{"remainingDue"}
+    D -- "> 0" --> D1["পাওনা<br/>(Due)"]
+    D -- "< 0" --> D2["ফেরত পাবে<br/>(Refundable Credit)"]
+    D -- "= 0" --> D3["হিসাব সমান<br/>(Settled)"]
     D1 --> E["Move Out"]
     D2 --> E
     D3 --> E
-    E --> FSettle Balance?
+    E --> F{"Settle Balance?"}
     F -- "Yes" --> G["tenancy_history<br/>finalDue = 0"]
     F -- "No" --> H["tenancy_history<br/>finalDue = remainingDue"]
     G --> I["moved_out<br/>Flat listed in vacant_flats"]
@@ -151,9 +151,9 @@ flowchart LR
 
 | `remainingDue` | Meaning | Displayed Label | Amount Format |
 | --- | --- | --- | --- |
-| Positive (`> 0`) | Tenant owes rent/bills | **?????** | `?amount` |
-| Negative (`< 0`) | Overpaid / refundable credit | **???? ????** | `?abs(amount)` |
-| Zero (`0`) | No outstanding balance | **????? ????** | `?0.00` |
+| Positive (`> 0`) | Tenant owes rent/bills | **পাওনা** | `৳amount` |
+| Negative (`< 0`) | Overpaid / refundable credit | **ফেরত পাবে** | `৳abs(amount)` |
+| Zero (`0`) | No outstanding balance | **হিসাব সমান** | `৳0.00` |
 
 ## Firestore Data Model
 
@@ -296,84 +296,84 @@ The project does **not** use Firebase Storage or a separate SQL database. The `a
 
 ```text
 RentMaster/
-??? api/                                  # Present in workspace; currently empty
-??? public/
-?   ??? favicon.ico
-?   ??? image/
-?       ??? bg-hero.jpg
-?       ??? logo.png
-?       ??? logo1.jpg
-??? src/
-?   ??? components/
-?   ?   ??? admin/
-?   ?   ?   ??? AdminComplaintsManager.tsx
-?   ?   ?   ??? AdminDashboard.tsx
-?   ?   ?   ??? AdminSidebar.tsx
-?   ?   ?   ??? FeedbackBanner.tsx
-?   ?   ?   ??? NoticesManager.tsx
-?   ?   ?   ??? RulesManager.tsx
-?   ?   ?   ??? VacantFlatsManager.tsx
-?   ?   ??? common/
-?   ?   ?   ??? ConfirmModal.tsx
-?   ?   ?   ??? CustomPickers.tsx
-?   ?   ?   ??? DocumentUploadCard.tsx
-?   ?   ?   ??? InputGroup.tsx
-?   ?   ??? dashboard/
-?   ?   ?   ??? AdminRestrictedCard.tsx
-?   ?   ?   ??? ProfileWarningBanner.tsx
-?   ?   ??? layout/
-?   ?   ?   ??? Footer.tsx
-?   ?   ?   ??? Header.tsx
-?   ?   ??? public/
-?   ?   ?   ??? ContactView.tsx
-?   ?   ?   ??? NoticesView.tsx
-?   ?   ?   ??? RulesView.tsx
-?   ?   ?   ??? VacantFlatsView.tsx
-?   ?   ??? receipts/
-?   ?   ?   ??? BillingCalculator.tsx
-?   ?   ?   ??? BillingHistory.tsx
-?   ?   ?   ??? ReceiptCard.tsx
-?   ?   ?   ??? ReceiptModal.tsx
-?   ?   ??? tenant/
-?   ?   ?   ??? TenantPortalView.tsx
-?   ?   ??? tenants/
-?   ?       ??? MoveOutModal.tsx
-?   ?       ??? ReadmitTenantModal.tsx
-?   ?       ??? TenantDirectory.tsx
-?   ?       ??? TenantFormModal.tsx
-?   ?       ??? TenantHistoryModal.tsx
-?   ??? hooks/
-?   ?   ??? useAuthAndData.ts
-?   ?   ??? useReceiptSearch.ts
-?   ??? pages/
-?   ?   ??? LandlordProfilePage.tsx
-?   ?   ??? MainPage.tsx
-?   ?   ??? SearchPage.tsx
-?   ??? services/
-?   ?   ??? driveService.ts
-?   ?   ??? firebase.ts
-?   ?   ??? publicService.ts
-?   ??? types/
-?   ?   ??? index.ts
-?   ??? utils/
-?   ?   ??? adminEmails.ts
-?   ?   ??? constants.ts
-?   ?   ??? formatters.ts
-?   ?   ??? searchHelpers.ts
-?   ??? App.tsx
-?   ??? main.tsx
-?   ??? vite-env.d.ts
-??? firebase-applet-config.json
-??? firebase-blueprint.json
-??? firestore.rules
-??? index.html
-??? metadata.json
-??? package.json
-??? package-lock.json
-??? README.md
-??? tsconfig.json
-??? vercel.json
-??? vite.config.ts
+├── api/                                  # Present in workspace; currently empty
+├── public/
+│   ├── favicon.ico
+│   └── image/
+│       ├── bg-hero.jpg
+│       ├── logo.png
+│       └── logo1.jpg
+├── src/
+│   ├── components/
+│   │   ├── admin/
+│   │   │   ├── AdminComplaintsManager.tsx
+│   │   │   ├── AdminDashboard.tsx
+│   │   │   ├── AdminSidebar.tsx
+│   │   │   ├── FeedbackBanner.tsx
+│   │   │   ├── NoticesManager.tsx
+│   │   │   ├── RulesManager.tsx
+│   │   │   └── VacantFlatsManager.tsx
+│   │   ├── common/
+│   │   │   ├── ConfirmModal.tsx
+│   │   │   ├── CustomPickers.tsx
+│   │   │   ├── DocumentUploadCard.tsx
+│   │   │   └── InputGroup.tsx
+│   │   ├── dashboard/
+│   │   │   ├── AdminRestrictedCard.tsx
+│   │   │   └── ProfileWarningBanner.tsx
+│   │   ├── layout/
+│   │   │   ├── Footer.tsx
+│   │   │   └── Header.tsx
+│   │   ├── public/
+│   │   │   ├── ContactView.tsx
+│   │   │   ├── NoticesView.tsx
+│   │   │   ├── RulesView.tsx
+│   │   │   └── VacantFlatsView.tsx
+│   │   ├── receipts/
+│   │   │   ├── BillingCalculator.tsx
+│   │   │   ├── BillingHistory.tsx
+│   │   │   ├── ReceiptCard.tsx
+│   │   │   └── ReceiptModal.tsx
+│   │   ├── tenant/
+│   │   │   └── TenantPortalView.tsx
+│   │   └── tenants/
+│   │       ├── MoveOutModal.tsx
+│   │       ├── ReadmitTenantModal.tsx
+│   │       ├── TenantDirectory.tsx
+│   │       ├── TenantFormModal.tsx
+│   │       └── TenantHistoryModal.tsx
+│   ├── hooks/
+│   │   ├── useAuthAndData.ts
+│   │   └── useReceiptSearch.ts
+│   ├── pages/
+│   │   ├── LandlordProfilePage.tsx
+│   │   ├── MainPage.tsx
+│   │   └── SearchPage.tsx
+│   ├── services/
+│   │   ├── driveService.ts
+│   │   ├── firebase.ts
+│   │   └── publicService.ts
+│   ├── types/
+│   │   └── index.ts
+│   ├── utils/
+│   │   ├── adminEmails.ts
+│   │   ├── constants.ts
+│   │   ├── formatters.ts
+│   │   └── searchHelpers.ts
+│   ├── App.tsx
+│   ├── main.tsx
+│   └── vite-env.d.ts
+├── firebase-applet-config.json
+├── firebase-blueprint.json
+├── firestore.rules
+├── index.html
+├── metadata.json
+├── package.json
+├── package-lock.json
+├── README.md
+├── tsconfig.json
+├── vercel.json
+└── vite.config.ts
 ```
 
 ## Environment Variables
