@@ -260,7 +260,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         ) : (
           <div className="divide-y divide-[#E2E8F0]">
             {sortReceiptsByFlatAndName<ReceiptRecord>(receipts.slice(0, 5)).map((rec) => {
-              const due = Math.max(0, Number(rec.remainingDue) || 0);
+              const due = Number(rec.remainingDue) || 0;
               return (
                 <div
                   key={rec.id}
@@ -282,9 +282,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <p className="text-xs font-bold text-[#059669]">
                         আদায়: {formatCurrency(rec.paidAmount)}
                       </p>
-                      {due > 0 && (
+                      {due > 0 ? (
                         <p className="text-[11px] font-semibold text-rose-600">
-                          বকেয়া: {formatCurrency(due)}
+                          পাওনা: {formatCurrency(due)}
+                        </p>
+                      ) : due < 0 ? (
+                        <p className="text-[11px] font-semibold text-sky-700">
+                          ফেরত পাবে: {formatCurrency(Math.abs(due))}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] font-semibold text-slate-500">
+                          হিসাব সমান: {formatCurrency(0)}
                         </p>
                       )}
                     </div>

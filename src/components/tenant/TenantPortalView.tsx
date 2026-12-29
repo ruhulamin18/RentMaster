@@ -582,7 +582,7 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
   const summary = useMemo(() => {
     const latest = receipts[0] || null;
-    const currentDue = latest ? Math.max(0, Number(latest.remainingDue) || 0) : 0;
+    const currentDue = latest ? (Number(latest.remainingDue) || 0) : 0;
     const totalPaid = receipts.reduce(
       (sum, rec) => sum + (Number(rec.paidAmount) || 0),
       0
@@ -1074,18 +1074,36 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
 
             <div className="col-span-1 bg-white border border-[#E2E8F0] rounded-2xl p-3.5 sm:p-5 space-y-1.5 sm:space-y-2 min-w-0">
               <div className="flex items-center justify-between text-xs font-semibold text-[#475569]">
-                <span>মোট বকেয়া</span>
+                <span>
+                  {summary.currentDue > 0
+                    ? 'পাওনা'
+                    : summary.currentDue < 0
+                    ? 'ফেরত পাবে'
+                    : 'হিসাব সমান'}
+                </span>
                 <Wallet className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <p
                 className={`text-lg sm:text-2xl font-bold tabular-nums truncate ${
-                  summary.currentDue > 0 ? 'text-rose-600' : 'text-[#059669]'
+                  summary.currentDue > 0
+                    ? 'text-rose-600'
+                    : summary.currentDue < 0
+                    ? 'text-sky-700'
+                    : 'text-[#059669]'
                 }`}
               >
-                {summary.currentDue > 0 ? formatCurrency(summary.currentDue) : formatCurrency(0)}
+                {summary.currentDue > 0
+                  ? formatCurrency(summary.currentDue)
+                  : summary.currentDue < 0
+                  ? formatCurrency(Math.abs(summary.currentDue))
+                  : formatCurrency(0)}
               </p>
               <p className="text-[11px] sm:text-xs text-[#475569] truncate">
-                {summary.currentDue > 0 ? 'বকেয়া পরিশোধযোগ্য' : 'কোনো বকেয়া নেই'}
+                {summary.currentDue > 0
+                  ? 'বকেয়া পরিশোধযোগ্য'
+                  : summary.currentDue < 0
+                  ? 'অতিরিক্ত পরিশোধিত (ফেরতযোগ্য)'
+                  : 'কোনো বকেয়া নেই'}
               </p>
             </div>
 

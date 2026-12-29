@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bell } from 'lucide-react';
 import {
@@ -36,21 +36,63 @@ import { Footer } from '../components/layout/Footer';
 import { ProfileWarningBanner } from '../components/dashboard/ProfileWarningBanner';
 import { ConfirmModal } from '../components/common/ConfirmModal';
 import { ReceiptModal } from '../components/receipts/ReceiptModal';
-import { BillingCalculator } from '../components/receipts/BillingCalculator';
-import { BillingHistory } from '../components/receipts/BillingHistory';
-import { TenantDirectory } from '../components/tenants/TenantDirectory';
-import { SearchPage } from './SearchPage';
-import { LandlordProfilePage, ProfileSubTab } from './LandlordProfilePage';
-import { NoticesView } from '../components/public/NoticesView';
-import { VacantFlatsView } from '../components/public/VacantFlatsView';
-import { RulesView } from '../components/public/RulesView';
-import { ContactView } from '../components/public/ContactView';
-import { TenantPortalView, TenantPortalSection } from '../components/tenant/TenantPortalView';
-import { AdminDashboard } from '../components/admin/AdminDashboard';
-import { AdminComplaintsManager } from '../components/admin/AdminComplaintsManager';
-import { VacantFlatsManager } from '../components/admin/VacantFlatsManager';
-import { NoticesManager } from '../components/admin/NoticesManager';
+import type { ProfileSubTab } from './LandlordProfilePage';
+import type { TenantPortalSection } from '../components/tenant/TenantPortalView';
 import { deleteFileFromDrive, normalizeDriveFileUrls } from '../services/driveService';
+
+const BillingCalculator = lazy(() =>
+  import('../components/receipts/BillingCalculator').then((m) => ({ default: m.BillingCalculator }))
+);
+const BillingHistory = lazy(() =>
+  import('../components/receipts/BillingHistory').then((m) => ({ default: m.BillingHistory }))
+);
+const TenantDirectory = lazy(() =>
+  import('../components/tenants/TenantDirectory').then((m) => ({ default: m.TenantDirectory }))
+);
+const SearchPage = lazy(() =>
+  import('./SearchPage').then((m) => ({ default: m.SearchPage }))
+);
+const LandlordProfilePage = lazy(() =>
+  import('./LandlordProfilePage').then((m) => ({ default: m.LandlordProfilePage }))
+);
+const NoticesView = lazy(() =>
+  import('../components/public/NoticesView').then((m) => ({ default: m.NoticesView }))
+);
+const VacantFlatsView = lazy(() =>
+  import('../components/public/VacantFlatsView').then((m) => ({ default: m.VacantFlatsView }))
+);
+const RulesView = lazy(() =>
+  import('../components/public/RulesView').then((m) => ({ default: m.RulesView }))
+);
+const ContactView = lazy(() =>
+  import('../components/public/ContactView').then((m) => ({ default: m.ContactView }))
+);
+const TenantPortalView = lazy(() =>
+  import('../components/tenant/TenantPortalView').then((m) => ({ default: m.TenantPortalView }))
+);
+const AdminDashboard = lazy(() =>
+  import('../components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const AdminComplaintsManager = lazy(() =>
+  import('../components/admin/AdminComplaintsManager').then((m) => ({ default: m.AdminComplaintsManager }))
+);
+const VacantFlatsManager = lazy(() =>
+  import('../components/admin/VacantFlatsManager').then((m) => ({ default: m.VacantFlatsManager }))
+);
+const NoticesManager = lazy(() =>
+  import('../components/admin/NoticesManager').then((m) => ({ default: m.NoticesManager }))
+);
+
+const TabLoadingFallback: React.FC = () => (
+  <div className="flex flex-col items-center justify-center min-h-[320px] py-16 gap-3">
+    <div
+      className="w-8 h-8 rounded-full border-2 border-emerald-200 border-t-[#059669] animate-spin"
+      role="status"
+      aria-label="লোড হচ্ছে"
+    />
+    <p className="text-xs font-medium text-[#475569]">লোড হচ্ছে...</p>
+  </div>
+);
 
 const TENANT_SESSION_KEY = 'rentmaster_tenant_session';
 const THEME_STORAGE_KEY = 'rentmaster_theme';
@@ -1006,6 +1048,7 @@ const MainPage: React.FC = () => {
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.3 }}
           >
+            <Suspense fallback={<TabLoadingFallback />}>
             {activeTab === 'admin-dashboard' && isAdmin && (
               <AdminDashboard
                 landlord={landlord}
@@ -1279,6 +1322,7 @@ const MainPage: React.FC = () => {
                 onViewReceipt={setViewingReceipt}
               />
             )}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
 

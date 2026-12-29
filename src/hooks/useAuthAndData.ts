@@ -374,7 +374,7 @@ export const useAuthAndData = () => {
     const { tenant, moveOutDate, moveOutNote, remainingDue, settleDue } = params;
     const flatId = tenant.flatId || normalizeFlatId(tenant.flatNo);
     const tenancyId = tenant.tenancyId || `TN-LEGACY-${tenant.id}`;
-    const finalDue = settleDue ? 0 : Math.max(0, remainingDue);
+    const finalDue = settleDue ? 0 : remainingDue;
 
     const archivedTenant: Tenant = {
       ...tenant,
