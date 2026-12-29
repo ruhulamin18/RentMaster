@@ -1,39 +1,33 @@
-# 🏠 RentMaster — ভাড়া ব্যবস্থাপনা
+# 🏠 RentMaster - ভাড়া ব্যবস্থাপনা
 
-**RentMaster** is a modern, Bengali-first building and rental management web application built with **React 19**, **TypeScript**, **Vite 6**, **Firebase (Firestore & Auth)**, and **Google Drive** document storage. It brings together a **Public Portal**, an **Admin Portal**, and a **Tenant Portal** inside a single code-split web application.
+<p>
+  <strong>RentMaster</strong> is a professional building and rental management web application with a primarily Bengali interface and standard English terms for technical and billing operations.
+  It provides a <strong>Public Portal</strong> for building information, an <strong>Admin Portal</strong> for rent and tenant operations, and a <strong>Tenant Portal</strong> for bills, receipts, complaints, and document management.
+</p>
 
-`React 19.2` · `TypeScript 5.8` · `Vite 6.2` · `Firebase Auth & Firestore` · `Google Drive` · `Hind Siliguri` · `Vercel`
-
----
+<p>
+  <img alt="React" src="https://img.shields.io/badge/React-19-087ea4?logo=react&logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.8-3178c6?logo=typescript&logoColor=white">
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-6-646cff?logo=vite&logoColor=white">
+  <img alt="Firebase" src="https://img.shields.io/badge/Firebase-Firestore%20%26%20Auth-ffca28?logo=firebase&logoColor=black">
+  <img alt="Google Drive" src="https://img.shields.io/badge/Storage-Google%20Drive-4285f4?logo=googledrive&logoColor=white">
+  <img alt="Status" src="https://img.shields.io/badge/status-active-success">
+</p>
 
 ## Table of Contents
 
-- [Overview](#overview)
 - [System Architecture](#system-architecture)
 - [Key Features](#key-features)
-- [Tenant Lifecycle & Balance Logic](#tenant-lifecycle--balance-logic)
+- [Tenant Lifecycle & Billing Flow](#tenant-lifecycle--billing-flow)
 - [Firestore Data Model](#firestore-data-model)
-- [Tech Stack & Typography](#tech-stack--typography)
-- [Performance & Bundle Optimization](#performance--bundle-optimization)
+- [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
-- [Local Setup](#local-setup)
 - [Environment Variables](#environment-variables)
+- [Local Setup](#local-setup)
 - [Deployment to Vercel](#deployment-to-vercel)
 - [Security & Architecture Notes](#security--architecture-notes)
-- [Developer](#developer)
+- [Developed By](#developed-by)
 - [License](#license)
-
----
-
-## Overview
-
-**RentMaster** streamlines day-to-day rental operations for residential buildings in Bangladesh with a clear Bengali interface and familiar English technical/billing terminology:
-
-- **Public Portal** — Vacant flats, building notices, ordered house rules, landlord contact (with postal code & WhatsApp inquiry), and public rent receipt search.
-- **Admin Portal** — Google Sign-In protected workspace for building settings, tenant directory & full lifecycle management, monthly billing calculator, digital receipt generation/export, complaints, notices, vacant flat sync, and profile update approvals.
-- **Tenant Portal** — Self-service portal for current and former tenants to view receipts, live balance/refund status, submit complaints, request profile updates, and sync identity documents to Google Drive.
-
----
 
 ## System Architecture
 
@@ -46,11 +40,11 @@ flowchart TB
     end
 
     subgraph SPA["RentMaster SPA (React 19 + TypeScript + Vite 6)"]
-        MP["MainPage.tsx<br/>(Router Shell + Suspense + Lazy Views)"]
-        PUB["Public Views<br/>(Search, Notices, Vacant, Rules, Contact)"]
+        MP["MainPage.tsx<br/>(Router Shell + Lazy Views)"]
+        PUB["Public Portal<br/>(Search, Notices, Vacant, Rules, Contact)"]
         TEN["TenantPortalView<br/>(Bills, Receipts, Complaints, Profile, Docs)"]
-        ADM["Admin Views<br/>(Dashboard, Directory, Calculator, History,<br/>Settings, Vacant, Notices, Complaints)"]
-        HOOKS["Hooks & State<br/>(useAuthAndData, useReceiptSearch)"]
+        ADM["Admin Workspace<br/>(Dashboard, Directory, Calculator, History,<br/>Settings, Vacant, Notices, Complaints)"]
+        HOOKS["Custom Hooks<br/>(useAuthAndData, useReceiptSearch)"]
     end
 
     subgraph Services["Service Layer"]
@@ -59,7 +53,7 @@ flowchart TB
         DS["driveService.ts<br/>(Upload / Delete via Apps Script)"]
     end
 
-    subgraph Cloud["External Backend & Storage"]
+    subgraph Cloud["Backend & Storage"]
         AUTH["Firebase Authentication<br/>(Google Sign-In + Allowlist)"]
         FS["Cloud Firestore<br/>(NoSQL Database)"]
         GAS["Google Apps Script Web App"]
@@ -89,79 +83,77 @@ flowchart TB
     PS --> FS
     DS --> GAS
     GAS --> GD
-    HOOKS -. "Guest / Offline cache" .-> LS
-    TEN -. "Session persistence" .-> LS
+    HOOKS -. "Guest mode" .-> LS
+    TEN -. "Session cache" .-> LS
 ```
-
----
 
 ## Key Features
 
 ### Public Portal
-- Browse available **vacant flats** (deduplicated by normalized flat number and synced automatically on Move Out / Move In).
-- Read published **building notices**, including pinned notices.
-- View ordered **building rules**.
-- Access **building and landlord contact info** (including house no., address, and post code).
-- Send prefilled Bengali **WhatsApp inquiries** with one click.
-- Search **rent receipts** by flat number, tenant name, phone, month, house name, or landlord details.
+- Browse available vacant flats synced directly with the admin workspace.
+- Read published building notices, including pinned announcements.
+- View ordered building rules and guidelines.
+- Access building and landlord contact details, including house number, address, and postal code.
+- Send direct WhatsApp inquiries with a prefilled Bengali message.
+- Search rent receipts by flat number, tenant name, phone, month, house name, or landlord details.
 
 ### Admin Portal
-- **Google Sign-In** restricted by an administrator email allowlist.
-- **Dashboard & Analytics** — Accurate active flat count (preventing double-counting moved-out tenants and vacant flats), total due KPI, pending requests, open complaints, and recent receipts with `পাওনা` / `ফেরত পাবে` / `হিসাব সমান` status.
-- **Building Profile & Defaults** — Configure house name, number, address, post code, default gas, garbage, water, electricity rate, and Google Apps Script upload URL.
-- **Tenant Lifecycle Management** — Add, edit, delete, **Move Out** (with final due/refund settlement), **Re-admit** former tenants, and view full **Tenancy History**.
-- **Duplicate Flat Protection** — Live occupied-flat warnings and save validation prevent assigning two active tenants to the same flat.
-- **Unified Confirmation Dialogs** — Portal-rendered `ConfirmModal` (matching the Logout modal design, with Escape key close and scroll lock) protects destructive actions like Move Out, Delete, and Logout.
-- **Billing Calculator & Digital Receipts** — Calculate monthly rent, utilities, previous due/advance credit, and paid amount; save or update receipts using strict `tenantId` matching; export high-resolution JPG receipt cards via `html-to-image`.
-- **Billing History** — Filter and review all receipts, including receipts from moved-out tenants clearly badged as `প্রাক্তন`.
-- **View as Tenant** — Preview any tenant's portal directly from the admin workspace with a clear high-contrast preview banner and quick return button.
-- **Notices, Vacant Flats, Rules & Complaints** — Full CRUD management and complaint workflow (`pending` → `in_progress` → `resolved`).
-- **Profile Update Approvals** — Review, approve, or reject tenant name/mobile/document update requests.
-- **Document Management** — Upload and manage tenant profile photos, NID/identity files, and unlimited sequential **Other Documents** synced via Google Drive.
+- Sign in with Google using an administrator email allowlist.
+- Monitor building-wide KPIs from the Admin Dashboard: occupied/vacant flats, total due, pending profile requests, open complaints, and recent receipts.
+- Manage building profile settings and default gas, garbage, water, and electricity rates.
+- Handle the complete tenant lifecycle: add, edit, delete, **Move Out** with optional due settlement, **Re-admit** former tenants, and inspect full **Tenancy History** and **Activity Logs**.
+- Guard occupied flats against duplicate active assignments during tenant creation or editing.
+- Use **View as Tenant** to preview any tenant's portal and return to the admin workspace.
+- Calculate monthly rent and utility bills, save or update receipts matched by `tenantId`, and settle prior unpaid balances.
+- Generate and export digital rent receipt/memo JPG images with **Paid**, **Due**, **Advance/Refund**, and **Late Paid** status indicators.
+- Filter full billing history including receipts for moved-out tenants (`????????` badge).
+- Review and approve or reject tenant profile update requests.
+- Manage tenant complaints (`pending` ? `in_progress` ? `resolved`), notices, vacant flats, and building rules.
+- Protect destructive actions (Logout, Delete, Move Out) with a unified portal-rendered confirmation dialog (`ConfirmModal`).
+- Manage tenant photos, NID/identity files (image or PDF), and unlimited **Other Documents** via Google Drive.
+
+> **Credential status:** Server-backed password/PIN management and server-side salted password hashing are not implemented in this repository. The Tenant Portal verifies a flat number together with the tenant mobile number recorded in Firestore.
 
 ### Tenant Portal
-- **Flexible Login** — Verify using flat number + mobile number against saved Firestore receipts, with a `tenant_docs` fallback so newly added tenants without a first receipt can also log in.
-- **Session Revalidation** — Automatically revalidates the stored browser session against the latest Firestore data.
-- **Billing Summary & Refund Clarity** — Shows latest month status, total paid, and live balance displayed accurately as `পাওনা` (due), `ফেরত পাবে` (refundable credit, shown as absolute amount), or `হিসাব সমান` (settled).
-- **Receipt Viewing & Export** — Inspect and download itemized rent receipts.
-- **Complaints & Profile Requests** — Submit complaints, track resolution status, and request name/mobile changes for admin approval.
-- **Google Drive Document Sync** — Single-file **Profile Photo**, single-file **NID/Identity** slot, and unlimited **Other Documents** list (up to 10 MB per file).
+- Log in by matching a flat number and mobile number against Firestore rent receipts, with a `tenant_docs` fallback for newly added tenants who do not yet have a receipt.
+- Revalidate the browser session against the latest matching Firestore records.
+- View billing summaries, payment history, and itemized receipts with clear balance labels (**?????** for due, **???? ????** for refundable credit, and **????? ????** for settled).
+- Submit profile name/mobile update requests for admin approval.
+- Submit complaints and track their resolution status.
+- Manage documents synced through Google Apps Script and Google Drive:
+  - A **single-file Profile photo** slot.
+  - A **single-file NID/identity document** slot.
+  - An unlimited, sequentially numbered **Other Documents** list (up to 10 MB per file).
 
----
-
-## Tenant Lifecycle & Balance Logic
+## Tenant Lifecycle & Billing Flow
 
 ```mermaid
 flowchart LR
-    A["New Tenant<br/>(status: active)"] --> B["Active Tenancy<br/>(Flat Occupied)"]
+    A["New Tenant<br/>(active)"] --> B["Occupied Flat<br/>(Active Tenancy)"]
     B --> C["Monthly Billing<br/>(Calculator & Receipts)"]
-    C --> D{"Remaining Due<br/>Check"}
-    D -- "> 0" --> D1["পাওনা<br/>(Tenant Owes)"]
-    D -- "< 0" --> D2["ফেরত পাবে<br/>(Refundable Credit)"]
-    D -- "= 0" --> D3["হিসাব সমান<br/>(Settled)"]
-    D1 --> E["Move Out Modal"]
+    C --> DremainingDue
+    D -- "> 0" --> D1["?????<br/>(Due)"]
+    D -- "< 0" --> D2["???? ????<br/>(Refundable Credit)"]
+    D -- "= 0" --> D3["????? ????<br/>(Settled)"]
+    D1 --> E["Move Out"]
     D2 --> E
     D3 --> E
-    E --> F{"ConfirmModal<br/>(settleDue?)"}
-    F -- "Yes (true)" --> G["tenancy_history<br/>finalDue = 0"]
-    F -- "No (false)" --> H["tenancy_history<br/>finalDue = original balance<br/>(negative preserved)"]
-    G --> I["Tenant status: moved_out<br/>Auto-added to vacant_flats"]
+    E --> FSettle Balance?
+    F -- "Yes" --> G["tenancy_history<br/>finalDue = 0"]
+    F -- "No" --> H["tenancy_history<br/>finalDue = remainingDue"]
+    G --> I["moved_out<br/>Flat listed in vacant_flats"]
     H --> I
-    I --> J["Re-admit Tenant<br/>(New Tenancy Record)"]
+    I --> J["Re-admit Tenant<br/>(New Tenancy)"]
     J --> B
 ```
 
-### Balance Calculation Semantics
+### Balance Display Reference
 
-| `remainingDue` value | Stored in DB | Displayed Label | Displayed Amount | Color Cue |
-| --- | --- | --- | --- | --- |
-| Positive (e.g., `500`) | `500` | **পাওনা** | `৳500.00` | Rose (`text-rose-600`) |
-| Negative (e.g., `-500`) | `-500` | **ফেরত পাবে** | `৳500.00` (`Math.abs`) | Sky (`text-sky-700`) |
-| Zero (`0`) | `0` | **হিসাব সমান** | `৳0.00` | Emerald (`text-[#059669]`) |
-
-> **Important:** Negative balances are **never** clamped to `0` on move-out (unless the admin explicitly chooses to settle) or in individual tenant/receipt displays. `Math.abs()` is used purely for display so stored financial history remains exact. The only intentional `Math.max(0, ...)` on `remainingDue` is the building-wide **total due** KPI in `AdminDashboard` so one tenant's refundable credit does not mask another tenant's unpaid rent.
-
----
+| `remainingDue` | Meaning | Displayed Label | Amount Format |
+| --- | --- | --- | --- |
+| Positive (`> 0`) | Tenant owes rent/bills | **?????** | `?amount` |
+| Negative (`< 0`) | Overpaid / refundable credit | **???? ????** | `?abs(amount)` |
+| Zero (`0`) | No outstanding balance | **????? ????** | `?0.00` |
 
 ## Firestore Data Model
 
@@ -208,7 +200,7 @@ erDiagram
         string rentMonth
         number totalBill
         number paidAmount
-        number remainingDue "positive=due, negative=credit"
+        number remainingDue
         boolean isLatePaid
     }
 
@@ -219,7 +211,7 @@ erDiagram
         string flatNo
         string tenantName
         number monthlyRent
-        number remainingDue "original balance preserved"
+        number remainingDue
         string status "active | closed"
         string moveInDate
         string moveOutDate
@@ -266,137 +258,148 @@ erDiagram
     USERS ||--o{ RECEIPTS : "issues"
     USERS ||--o{ TENANCY_HISTORY : "tracks"
     USERS ||--o{ ACTIVITY_LOGS : "records"
-    TENANTS ||--o{ RECEIPTS : "billed via tenantId"
-    TENANTS ||--o{ TENANCY_HISTORY : "lifecycle"
+    TENANTS ||--o{ RECEIPTS : "linked by tenantId"
+    TENANTS ||--o{ TENANCY_HISTORY : "tracks stays"
     USERS ||--o{ TENANT_DOCS : "syncs docs"
 ```
 
-All Firestore writes pass through `stripUndefinedDeep` (for receipts) or undefined-field stripping (for tenants) to prevent Firestore serialization errors.
+## Tech Stack
 
----
+### Application and Build
 
-## Tech Stack & Typography
+| Technology | Package / Version |
+| --- | --- |
+| React | `react` `^19.2.3`, `react-dom` `^19.2.3` |
+| TypeScript | `~5.8.2` |
+| Vite | `^6.2.0` |
+| React plugin for Vite | `@vitejs/plugin-react` `^5.0.0` |
+| Framer Motion | `framer-motion` `^12.38.0` |
+| Icons | `lucide-react` `^1.85.0` |
+| Receipt image export | `html-to-image` `^1.11.13` |
+| Node type definitions | `@types/node` `^22.14.0` |
 
-| Layer | Technology | Version / Notes |
-| --- | --- | --- |
-| **UI Library** | React (`react`, `react-dom`) | `^19.2.3` |
-| **Language** | TypeScript | `~5.8.2` |
-| **Build Tool** | Vite (`@vitejs/plugin-react`) | `^6.2.0` / `^5.0.0` |
-| **Animations** | Framer Motion | `^12.38.0` |
-| **Icons** | Lucide React | `^1.85.0` |
-| **Receipt Export** | `html-to-image` | `^1.11.13` (JPG download) |
-| **Authentication** | Firebase Auth | Google Sign-In + admin allowlist |
-| **Database** | Cloud Firestore | Real-time NoSQL database |
-| **File Storage** | Google Drive | Via Google Apps Script web app |
-| **Styling** | Tailwind CSS (CDN) + Custom CSS | Responsive utility design |
-| **Typography** | Google Fonts | `Inter`, **`Hind Siliguri`** (primary Bengali), `Noto Sans Bengali`, `sans-serif` |
-| **Hosting** | Vercel | SPA rewrite rules in `vercel.json` |
+### Services, Styling, and Architecture
 
----
+| Area | Implementation |
+| --- | --- |
+| Authentication | Firebase Authentication with Google sign-in |
+| Database | Cloud Firestore |
+| Document storage | Google Drive through a Google Apps Script web app |
+| Styling | Tailwind CSS (CDN in `index.html`) plus component/page CSS |
+| Typography | Google Fonts: `Inter`, `Hind Siliguri`, `Noto Sans Bengali`, `sans-serif` |
+| Code splitting | Route/tab-level `React.lazy()` + `Suspense` with vendor `manualChunks` in `vite.config.ts` |
+| Hosting & SPA routing | Vite in development; Vercel rewrites in `vercel.json` |
 
-## Performance & Bundle Optimization
-
-`MainPage.tsx` uses **`React.lazy()` + `<Suspense>`** to split 14 non-initial views out of the entry bundle while keeping shared shell chrome (`Header`, `Footer`, `ConfirmModal`, `ReceiptModal`, `ProfileWarningBanner`) eager. `vite.config.ts` additionally configures `build.rollupOptions.output.manualChunks` for `vendor-firebase`, `vendor-react`, `vendor-motion`, `vendor-icons`, and `vendor-image`.
-
-| Metric | Before Optimization | After Optimization | Change |
-| --- | --- | --- | --- |
-| Main entry chunk (`index-*.js`) | `1,172.09 kB` (gzip `297.66 kB`) | `100.72 kB` (gzip `28.96 kB`) | **−91.4%** |
-| Largest single chunk | `1,172.09 kB` (`index`) | `473.30 kB` (`vendor-firebase`, gzip `110.84 kB`) | **−59.6%** |
-| Production build time | `34.77 s` | `22.49 s` | **−35.3%** |
-| Vite `> 500 kB` chunk warnings | `1 warning` | `0 warnings` | **Resolved** |
-
----
+The project does **not** use Firebase Storage or a separate SQL database. The `api/` directory exists in the workspace but contains no API implementation.
 
 ## Project Structure
 
 ```text
 RentMaster/
-├── api/                                  # Reserved directory (currently empty)
-├── public/
-│   ├── favicon.ico
-│   └── image/
-│       ├── bg-hero.jpg
-│       ├── logo.png
-│       └── logo1.jpg
-├── src/
-│   ├── components/
-│   │   ├── admin/
-│   │   │   ├── AdminComplaintsManager.tsx
-│   │   │   ├── AdminDashboard.tsx
-│   │   │   ├── AdminSidebar.tsx
-│   │   │   ├── FeedbackBanner.tsx
-│   │   │   ├── NoticesManager.tsx
-│   │   │   ├── RulesManager.tsx
-│   │   │   └── VacantFlatsManager.tsx
-│   │   ├── common/
-│   │   │   ├── ConfirmModal.tsx          # Portal-based Logout/Delete/Move Out confirmation
-│   │   │   ├── CustomPickers.tsx
-│   │   │   ├── DocumentUploadCard.tsx
-│   │   │   └── InputGroup.tsx
-│   │   ├── dashboard/
-│   │   │   ├── AdminRestrictedCard.tsx
-│   │   │   └── ProfileWarningBanner.tsx
-│   │   ├── layout/
-│   │   │   ├── Footer.tsx
-│   │   │   └── Header.tsx
-│   │   ├── public/
-│   │   │   ├── ContactView.tsx
-│   │   │   ├── NoticesView.tsx
-│   │   │   ├── RulesView.tsx
-│   │   │   └── VacantFlatsView.tsx
-│   │   ├── receipts/
-│   │   │   ├── BillingCalculator.tsx
-│   │   │   ├── BillingHistory.tsx
-│   │   │   ├── ReceiptCard.tsx
-│   │   │   └── ReceiptModal.tsx
-│   │   ├── tenant/
-│   │   │   └── TenantPortalView.tsx
-│   │   └── tenants/
-│   │       ├── MoveOutModal.tsx
-│   │       ├── ReadmitTenantModal.tsx
-│   │       ├── TenantDirectory.tsx
-│   │       ├── TenantFormModal.tsx
-│   │       └── TenantHistoryModal.tsx
-│   ├── hooks/
-│   │   ├── useAuthAndData.ts
-│   │   └── useReceiptSearch.ts
-│   ├── pages/
-│   │   ├── LandlordProfilePage.tsx
-│   │   ├── MainPage.tsx                  # Route orchestrator + lazy/Suspense views
-│   │   └── SearchPage.tsx
-│   ├── services/
-│   │   ├── driveService.ts
-│   │   ├── firebase.ts
-│   │   └── publicService.ts
-│   ├── types/
-│   │   └── index.ts
-│   ├── utils/
-│   │   ├── adminEmails.ts
-│   │   ├── constants.ts
-│   │   ├── formatters.ts
-│   │   └── searchHelpers.ts
-│   ├── App.tsx
-│   ├── main.tsx
-│   └── vite-env.d.ts
-├── firebase-applet-config.json
-├── firebase-blueprint.json
-├── firestore.rules
-├── index.html                            # Google Fonts (Inter, Hind Siliguri, Noto Sans Bengali)
-├── metadata.json
-├── package.json
-├── tsconfig.json
-├── vercel.json
-└── vite.config.ts                        # Manual vendor chunking & dev server config
+??? api/                                  # Present in workspace; currently empty
+??? public/
+?   ??? favicon.ico
+?   ??? image/
+?       ??? bg-hero.jpg
+?       ??? logo.png
+?       ??? logo1.jpg
+??? src/
+?   ??? components/
+?   ?   ??? admin/
+?   ?   ?   ??? AdminComplaintsManager.tsx
+?   ?   ?   ??? AdminDashboard.tsx
+?   ?   ?   ??? AdminSidebar.tsx
+?   ?   ?   ??? FeedbackBanner.tsx
+?   ?   ?   ??? NoticesManager.tsx
+?   ?   ?   ??? RulesManager.tsx
+?   ?   ?   ??? VacantFlatsManager.tsx
+?   ?   ??? common/
+?   ?   ?   ??? ConfirmModal.tsx
+?   ?   ?   ??? CustomPickers.tsx
+?   ?   ?   ??? DocumentUploadCard.tsx
+?   ?   ?   ??? InputGroup.tsx
+?   ?   ??? dashboard/
+?   ?   ?   ??? AdminRestrictedCard.tsx
+?   ?   ?   ??? ProfileWarningBanner.tsx
+?   ?   ??? layout/
+?   ?   ?   ??? Footer.tsx
+?   ?   ?   ??? Header.tsx
+?   ?   ??? public/
+?   ?   ?   ??? ContactView.tsx
+?   ?   ?   ??? NoticesView.tsx
+?   ?   ?   ??? RulesView.tsx
+?   ?   ?   ??? VacantFlatsView.tsx
+?   ?   ??? receipts/
+?   ?   ?   ??? BillingCalculator.tsx
+?   ?   ?   ??? BillingHistory.tsx
+?   ?   ?   ??? ReceiptCard.tsx
+?   ?   ?   ??? ReceiptModal.tsx
+?   ?   ??? tenant/
+?   ?   ?   ??? TenantPortalView.tsx
+?   ?   ??? tenants/
+?   ?       ??? MoveOutModal.tsx
+?   ?       ??? ReadmitTenantModal.tsx
+?   ?       ??? TenantDirectory.tsx
+?   ?       ??? TenantFormModal.tsx
+?   ?       ??? TenantHistoryModal.tsx
+?   ??? hooks/
+?   ?   ??? useAuthAndData.ts
+?   ?   ??? useReceiptSearch.ts
+?   ??? pages/
+?   ?   ??? LandlordProfilePage.tsx
+?   ?   ??? MainPage.tsx
+?   ?   ??? SearchPage.tsx
+?   ??? services/
+?   ?   ??? driveService.ts
+?   ?   ??? firebase.ts
+?   ?   ??? publicService.ts
+?   ??? types/
+?   ?   ??? index.ts
+?   ??? utils/
+?   ?   ??? adminEmails.ts
+?   ?   ??? constants.ts
+?   ?   ??? formatters.ts
+?   ?   ??? searchHelpers.ts
+?   ??? App.tsx
+?   ??? main.tsx
+?   ??? vite-env.d.ts
+??? firebase-applet-config.json
+??? firebase-blueprint.json
+??? firestore.rules
+??? index.html
+??? metadata.json
+??? package.json
+??? package-lock.json
+??? README.md
+??? tsconfig.json
+??? vercel.json
+??? vite.config.ts
 ```
 
----
+## Environment Variables
+
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` | Optional build-time alias loaded by `vite.config.ts` with `loadEnv` and exposed to `process.env.API_KEY` and `process.env.GEMINI_API_KEY`. No Gemini runtime integration is currently used by the application. |
+
+Create a local `.env.local` only if you intentionally use this build-time alias:
+
+```env
+GEMINI_API_KEY=replace_with_your_key
+```
+
+Do not place privileged credentials in a Vite browser variable. Because Vite variables and build-time definitions are delivered to browser code, only public/non-sensitive values should be used.
+
+Firebase client configuration is read from `firebase-applet-config.json` (`projectId`, `apiKey`, `authDomain`, `firestoreDatabaseId`, `storageBucket`, `messagingSenderId`, `appId`, `measurementId`). Authorization must always be enforced via Firebase Authentication and Firestore Security Rules.
+
+Google Drive settings are configured in `src/services/driveService.ts` (`DEFAULT_DRIVE_SCRIPT_URL`) and can be overridden in the admin Building Profile via `LandlordInfo.driveUploadScriptUrl`.
 
 ## Local Setup
 
 ### Prerequisites
-- Node.js & npm
+- Node.js and npm
 - A Firebase project with **Google Authentication** and **Cloud Firestore** enabled
-- A deployed **Google Apps Script** web app for Google Drive document uploads
+- A deployed **Google Apps Script** web app for Google Drive uploads
 
 ### 1. Install dependencies
 ```bash
@@ -404,84 +407,82 @@ npm install
 ```
 
 ### 2. Configure Firebase
-1. Create or select a Firebase project and enable **Google** under Sign-in providers.
-2. Add `localhost` to Firebase Authentication **Authorized domains**.
-3. Update `firebase-applet-config.json` with your Firebase web app config (`projectId`, `apiKey`, `authDomain`, `firestoreDatabaseId`, `storageBucket`, `messagingSenderId`, `appId`, `measurementId`).
-4. Update administrator Gmail addresses in both `src/utils/adminEmails.ts` and `firestore.rules`.
-5. Deploy `firestore.rules` to your Firestore database.
+1. Create or select a Firebase project.
+2. Enable **Google** under Firebase Authentication Sign-in providers.
+3. Add `localhost` and your local hostnames to Authorized domains.
+4. Update `firebase-applet-config.json` with your Firebase web app configuration.
+5. Update `src/utils/adminEmails.ts` and `firestore.rules` with the exact administrator Gmail addresses.
+6. Deploy `firestore.rules` to your Firestore database.
 
-### 3. Configure Google Drive Upload Script
-1. Deploy the Google Apps Script web app expected by `src/services/driveService.ts` with upload and delete handlers for your target Drive folder.
-2. Set the `/exec` URL in the Admin **Building Profile** settings (or update `DEFAULT_DRIVE_SCRIPT_URL` in `src/services/driveService.ts`).
-3. Ensure uploaded file sharing permissions allow viewing links from the portal.
+### 3. Configure Google Drive
+1. Deploy the Google Apps Script web app expected by `src/services/driveService.ts`.
+2. Configure upload and delete handlers for the target Drive folder.
+3. Set the Apps Script `/exec` URL in the admin Building Profile settings or update `DEFAULT_DRIVE_SCRIPT_URL`.
+4. Confirm Drive file sharing permissions match your portal requirements.
 
-> Upload limit is **10 MB per file**. Empty URL strings are guarded against overwriting already-saved Google Drive links during tenant profile saves.
+Uploaded files are limited to **10 MB** in `uploadFileToDrive`.
 
-### 4. Run & verify
+### 4. Run locally
 ```bash
-npm run dev       # Starts Vite dev server on port 3000
-npx tsc --noEmit  # Type-check without emitting files
-npm run build     # Production build into dist/
-npm run preview   # Preview production build locally
+npm run dev
 ```
 
----
+The Vite dev server runs on host `0.0.0.0` and port `3000`.
 
-## Environment Variables
+Type-check, build, and preview:
 
-| Variable | Purpose |
-| --- | --- |
-| `GEMINI_API_KEY` | Optional build-time alias loaded by `vite.config.ts` and mapped to `process.env.API_KEY` / `process.env.GEMINI_API_KEY`. Not required for runtime features currently used by the app. |
-
-> Never put privileged server secrets in Vite client environment variables, because all Vite-defined variables are bundled into browser code.
-
----
+```bash
+npx tsc --noEmit
+npm run build
+npm run preview
+```
 
 ## Deployment to Vercel
 
-1. Push the repository to GitHub (or another Git provider).
-2. Import the project into **Vercel** with these build settings:
-   - **Framework preset:** `Vite`
-   - **Install command:** `npm install`
-   - **Build command:** `npm run build`
-   - **Output directory:** `dist`
-3. Deploy via the dashboard or CLI:
+1. Push the repository to GitHub or another Git provider.
+2. Import the repository into Vercel with these build settings:
+
+   ```text
+   Framework preset: Vite
+   Install command: npm install
+   Build command: npm run build
+   Output directory: dist
+   ```
+
+3. Add `GEMINI_API_KEY` only if you intentionally use that optional build-time alias.
+4. Deploy from the dashboard or CLI:
+
    ```bash
+   npx vercel
    npx vercel --prod
    ```
-4. Add your Vercel production and preview domains to Firebase Authentication **Authorized domains**.
-5. Deploy the matching `firestore.rules` to the same Firebase project.
 
-`vercel.json` handles SPA client-side route rewrites to `index.html` and cache revalidation headers for images and `favicon.ico`.
+5. Add Vercel production and preview domains to Firebase Authentication Authorized domains.
+6. Deploy the matching `firestore.rules` to the same Firebase project and database.
 
----
+`vercel.json` rewrites all paths to `index.html` for SPA routing and applies cache revalidation headers to images and `favicon.ico`.
 
 ## Security & Architecture Notes
 
-- **Admin Auth:** Protected by Firebase Google Sign-In combined with an email allowlist in `src/utils/adminEmails.ts` and `firestore.rules` (`isOwner(userId)`).
-- **Firestore Rules Coverage:** The repository's `firestore.rules` explicitly secures:
-  - `users/{userId}` and subcollections `tenants`, `receipts` (public read), `tenancy_history`, and append-only `activity_logs`
-  - Top-level `tenant_docs` (public read, owner-prefixed doc ID validation on write), `notices`, and `vacant_flats`
-  - Collection-group `/{path=**}/receipts/{receiptId}` (public read)
-  - Catch-all deny rule for everything else
-- **Additional Rules Needed for Production:** Workflows referencing `building_profile`, `building_rules`, `tenant_update_requests`, and `complaints` require matching Firestore rules to be deployed before full production enforcement.
-- **Tenant Sessions:** Tenants authenticate via flat number + mobile number against Firestore receipts (with a `tenant_docs` fallback for newly added tenants without receipts). Verified sessions are cached in `localStorage` and revalidated against Firestore. There is **no** server-side password/PIN hashing service in this repository.
-- **Guest Mode:** When not signed in as admin, tenant and receipt changes stay local to `localStorage` and are not synced to Firestore.
+- **Admin authentication:** Google sign-in combined with an email allowlist in `src/utils/constants.ts` and `src/utils/adminEmails.ts`, enforced server-side in `firestore.rules` (`isAdmin()` / `isOwner(userId)`).
+- **Firestore rules coverage:** Explicitly secures `users/{userId}`, `tenants`, `receipts` (public read), `tenancy_history`, append-only `activity_logs`, `tenant_docs` (public read, owner-prefixed doc ID validation on write), `notices`, `vacant_flats`, and collection-group `receipts` reads, with a catch-all deny rule.
+- **Additional rules for production:** Workflows referencing `building_profile`, `building_rules`, `tenant_update_requests`, and `complaints` require matching Firestore rules to be deployed before production use.
+- **Tenant sessions:** Verified using flat number plus mobile number against Firestore receipts (with a `tenant_docs` fallback when no receipt exists yet). Sessions are stored in `localStorage` and revalidated against Firestore.
+- **Cross-environment persistence:** Tenants and receipts live in Cloud Firestore. Guest-mode entries use `localStorage` and are not cloud-synchronized.
+- **Document persistence:** Document metadata and URLs are stored in Firestore/tenant state, while file bytes are sent through Apps Script to Google Drive.
+
+## 👨‍💻 Developed By
+
+**Ruhul Amin**
+
+- **GitHub:** [@ruhulamin18](https://github.com/ruhulamin18)
+- **Repository:** [ruhulamin18/RentMaster](https://github.com/ruhulamin18/RentMaster)
+- **WhatsApp:** [+880 1816-648095](https://wa.me/8801816648095)
+- **Email:** [mdruhulaminridoy18@gmail.com](mailto:mdruhulaminridoy18@gmail.com)
 
 ---
 
-## Developer
-
-**Md. Ruhul Amin**
-
-- **GitHub:** `@ruhulamin18`
-- **Repository:** `ruhulamin18/RentMaster`
-- **WhatsApp:** +880 1816-648095
-- **Email:** mdruhulaminridoy18@gmail.com
-
----
-
-## License
+## 📄 License
 
 **Proprietary — All Rights Reserved**  
 © 2026 Md. Ruhul Amin. Unauthorized copying, distribution, or commercial use of this software without explicit permission is strictly prohibited.
