@@ -430,53 +430,69 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
 
   const isFlatSearch = shouldMatchFlat && termNorm.length > 0;
 
+  if (!termRaw && !lFilterRaw) {
+    return [];
+  }
+
   try {
     const receiptsRef = collectionGroup(db, 'receipts');
 
     if (isFlatSearch && !lFilterRaw) {
       const flatQuery = query(receiptsRef, where('flatNoNorm', '==', termNorm), limit(200));
       const snap = await getDocs(flatQuery);
-      const results = snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord));
-      if (results.length > 0) return sortReceiptsByFlatAndName(results);
-
-      const allSnap = await getDocs(receiptsRef);
       return sortReceiptsByFlatAndName(
-        allSnap.docs
-          .map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
-          .filter((r) => {
-            const flatNorm = r.flatNoNorm || normalizeStr(r.flatNo);
-            return flatNorm === termNorm;
-          })
+        snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
       );
     }
 
     if (termPhoneSearch && !lFilterRaw) {
       const phoneQuery = query(receiptsRef, where('tenantPhoneNorm', '==', termPhone), limit(200));
       const snap = await getDocs(phoneQuery);
+      if (!snap.empty) {
+        return sortReceiptsByFlatAndName(
+          snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
+        );
+      }
+      const landlordPhoneQuery = query(receiptsRef, where('landlordMobileNorm', '==', termPhone), limit(200));
+      const landlordSnap = await getDocs(landlordPhoneQuery);
       return sortReceiptsByFlatAndName(
-        snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
+        landlordSnap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
       );
     }
 
     if (isFlatSearch && lFilterRaw) {
-      const combinedQuery = query(
-        receiptsRef,
-        where('flatNoNorm', '==', termNorm),
-        where('houseNameNorm', '==', lFilterNorm),
-        limit(200)
-      );
+      const combinedQuery = lFilterPhoneSearch
+        ? query(
+            receiptsRef,
+            where('flatNoNorm', '==', termNorm),
+            where('landlordMobileNorm', '==', lFilterPhone),
+            limit(200)
+          )
+        : query(
+            receiptsRef,
+            where('flatNoNorm', '==', termNorm),
+            where('houseNameNorm', '==', lFilterNorm),
+            limit(200)
+          );
       const snap = await getDocs(combinedQuery);
       return sortReceiptsByFlatAndName(
         snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
       );
     }
 
-    const snap = await getDocs(receiptsRef);
-    const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord));
-
-    if (!termRaw && !lFilterRaw) {
+    // Targeted query for landlord-only or general text searches (avoids full collectionGroup scan)
+    let snap;
+    if (lFilterPhoneSearch) {
+      snap = await getDocs(query(receiptsRef, where('landlordMobileNorm', '==', lFilterPhone), limit(200)));
+    } else if (lFilterNorm) {
+      snap = await getDocs(query(receiptsRef, where('houseNameNorm', '==', lFilterNorm), limit(200)));
+    } else if (termNorm) {
+      snap = await getDocs(query(receiptsRef, where('tenantNameNorm', '==', termNorm), limit(200)));
+    } else {
       return [];
     }
+
+    const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord));
 
     const filtered = all.filter((r: ReceiptRecord) => {
       const flatRaw = (r.flatNo || '').toString().toLowerCase();

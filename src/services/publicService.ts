@@ -285,11 +285,18 @@ export const fetchTenantReceipts = async (
 
   try {
     const receiptsRef = collectionGroup(db, 'receipts');
-    const flatQuery = query(receiptsRef, where('flatNoNorm', '==', flatNorm), limit(200));
-    let snap = await getDocs(flatQuery);
+    const combinedQuery = query(
+      receiptsRef,
+      where('flatNoNorm', '==', flatNorm),
+      where('tenantPhoneNorm', '==', mobileNorm),
+      limit(100)
+    );
+    let snap = await getDocs(combinedQuery);
 
     if (snap.empty) {
-      snap = await getDocs(receiptsRef);
+      // Fallback for legacy receipts whose tenantPhoneNorm may include 88 country code or formatting
+      const flatOnlyQuery = query(receiptsRef, where('flatNoNorm', '==', flatNorm), limit(100));
+      snap = await getDocs(flatOnlyQuery);
     }
 
     const matched = snap.docs
@@ -330,16 +337,35 @@ export const findTenantPortalLoginData = async (
   if (receipts.length === 0) {
     // Fallback for newly added tenants who do not have any receipt/bill yet
     try {
-      const flatNorm = normalizeStr((flatInput || '').trim());
-      const phoneNorm = normalizePhone((mobileInput || '').trim()).replace(/^88(?=0)/, '');
+      const flatRaw = (flatInput || '').trim().toUpperCase();
+      const phoneRaw = (mobileInput || '').trim();
+      const flatNorm = normalizeStr(flatRaw);
+      const phoneNorm = stripBDCountryCode(normalizePhone(phoneRaw));
       if (!flatNorm || !phoneNorm) return null;
 
-      const snap = await getDocs(collection(db, 'tenant_docs'));
+      const directQuery = query(
+        collection(db, 'tenant_docs'),
+        where('flatNo', '==', flatRaw),
+        where('phone', '==', phoneRaw),
+        limit(10)
+      );
+      let snap = await getDocs(directQuery);
+
+      if (snap.empty && phoneNorm !== phoneRaw) {
+        const normalizedPhoneQuery = query(
+          collection(db, 'tenant_docs'),
+          where('flatNo', '==', flatRaw),
+          where('phone', '==', phoneNorm),
+          limit(10)
+        );
+        snap = await getDocs(normalizedPhoneQuery);
+      }
+
       const matches = snap.docs
         .map((d): Record<string, any> => ({ id: d.id, ...(d.data() as Record<string, any>) }))
         .filter((td) => {
           const tdFlat = normalizeStr(String(td.flatNo || ''));
-          const tdPhone = normalizePhone(String(td.phone || '')).replace(/^88(?=0)/, '');
+          const tdPhone = stripBDCountryCode(normalizePhone(String(td.phone || '')));
           return (
             tdFlat === flatNorm &&
             tdPhone !== '' &&
@@ -461,8 +487,29 @@ export const fetchTenantReceiptsByTenantId = async (
   try {
     const receiptsRef = collection(db, `users/${ownerId}/receipts`);
     const flatNorm = normalizeStr((flatNo || '').trim());
-    const snap = await getDocs(receiptsRef);
     const hasTenantId = String(tenantId).trim() !== '';
+    let snap;
+
+    if (hasTenantId) {
+      const numericId = Number(tenantId);
+      const primaryValue = !Number.isNaN(numericId) ? numericId : tenantId;
+      snap = await getDocs(
+        query(receiptsRef, where('tenantId', '==', primaryValue), limit(200))
+      );
+      if (snap.empty && typeof primaryValue === 'number') {
+        // Fallback if tenantId was stored as a string
+        snap = await getDocs(
+          query(receiptsRef, where('tenantId', '==', String(tenantId)), limit(200))
+        );
+      }
+    } else if (flatNorm) {
+      snap = await getDocs(
+        query(receiptsRef, where('flatNoNorm', '==', flatNorm), limit(200))
+      );
+    } else {
+      return [];
+    }
+
     const matched = snap.docs
       .map((d) => {
         const data = d.data() as Omit<ReceiptRecord, 'id'>;
@@ -1035,7 +1082,14 @@ export const subscribeTenantComplaints = (
   }
   const mobileNorm = stripBDCountryCode(normalizePhone(mobile || ''));
   const colRef = collection(db, 'complaints');
-  const q = hasTenantId ? colRef : query(colRef, where('flatNo', '==', flatNo));
+  const numericTenantId =
+    hasTenantId && !Number.isNaN(Number(tenantId)) ? Number(tenantId) : null;
+  const q = hasTenantId
+    ? query(
+        colRef,
+        where('tenantId', '==', numericTenantId !== null ? numericTenantId : tenantId)
+      )
+    : query(colRef, where('flatNo', '==', flatNo));
   return onSnapshot(
     q,
     (snap) => {
