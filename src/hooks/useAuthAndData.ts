@@ -309,17 +309,6 @@ export const useAuthAndData = () => {
       ...(moveInDate ? { moveInDate } : {}),
     };
 
-    setTenants((prev) => {
-      const exists = prev.some((t) => t.id === enriched.id);
-      const next = exists
-        ? prev.map((t) => (t.id === enriched.id ? enriched : t))
-        : [...prev, enriched];
-      if (!isAdmin) {
-        localStorage.setItem('rentmaster_tenants', JSON.stringify(next));
-      }
-      return next;
-    });
-
     if (isAdmin && user) {
       try {
         await saveTenant(user.uid, enriched);
@@ -360,8 +349,20 @@ export const useAuthAndData = () => {
         }
       } catch (err) {
         console.error('Failed to save tenant to cloud:', err);
+        throw new Error('ভাড়াটিয়ার তথ্য ফায়ারবেসে সেভ করতে সমস্যা হয়েছে। ইন্টারনেট চেক করে আবার চেষ্টা করুন।');
       }
     }
+
+    setTenants((prev) => {
+      const exists = prev.some((t) => t.id === enriched.id);
+      const next = exists
+        ? prev.map((t) => (t.id === enriched.id ? enriched : t))
+        : [...prev, enriched];
+      if (!isAdmin) {
+        localStorage.setItem('rentmaster_tenants', JSON.stringify(next));
+      }
+      return next;
+    });
   };
 
   const handleMoveOutTenant = async (params: {
@@ -568,6 +569,15 @@ export const useAuthAndData = () => {
   };
 
   const handleDeleteTenant = async (id: number) => {
+    if (isAdmin && user) {
+      try {
+        await removeTenant(user.uid, id);
+      } catch (err) {
+        console.error('Failed to delete tenant from cloud:', err);
+        alert('ভাড়াটিয়া ডিলিট করতে সমস্যা হয়েছে। অনুগ্রহ করে ইন্টারনেট চেক করে আবার চেষ্টা করুন।');
+        throw err;
+      }
+    }
     setTenants((prev) => {
       const next = prev.filter((t) => t.id !== id);
       if (!isAdmin) {
@@ -575,13 +585,6 @@ export const useAuthAndData = () => {
       }
       return next;
     });
-    if (isAdmin && user) {
-      try {
-        await removeTenant(user.uid, id);
-      } catch (err) {
-        console.error('Failed to delete tenant from cloud:', err);
-      }
-    }
   };
 
   const handleSaveOrUpdateReceipt = async (

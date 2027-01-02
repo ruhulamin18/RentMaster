@@ -9,16 +9,7 @@ export const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-export const INITIAL_TENANTS: Tenant[] = [
-  { id: 1, name: 'Md. Rasedul Islam', address: 'Ruppur, Shahzadpur', phone: '01718-876029', flatNo: '2A', fixedRent: 5500, fixedWifi: 160 },
-  { id: 2, name: 'Habib', address: 'Ruppur, Shahzadpur', phone: '01700000000', flatNo: '2B', fixedRent: 4500, fixedWifi: 0 },
-  { id: 3, name: 'Faruk', address: 'Ruppur, Shahzadpur', phone: '01100000000', flatNo: '2C', fixedRent: 2500, fixedWifi: 160 },
-  { id: 4, name: 'Jamal', address: 'Ruppur, Shahzadpur', phone: '01714-511730', flatNo: '3A', fixedRent: 5500, fixedWifi: 160 },
-  { id: 5, name: 'Abu Sayed', address: 'Ruppur, Shahzadpur', phone: '01800000000', flatNo: '3B', fixedRent: 4500, fixedWifi: 160 },
-  { id: 6, name: 'Towfik', address: 'Ruppur, Shahzadpur', phone: '01800000000', flatNo: '3C', fixedRent: 2500, fixedWifi: 160 },
-  { id: 7, name: 'Amina', address: 'Ruppur, Shahzadpur', phone: '01300000000', flatNo: '4A', fixedRent: 2500, fixedWifi: 130 },
-  { id: 8, name: 'Liton', address: 'Ruppur, Shahzadpur', phone: '01819000000', flatNo: '1B', fixedRent: 4300, fixedWifi: 0 },
-];
+export const INITIAL_TENANTS: Tenant[] = [];
 
 export const LANDLORD_DEFAULT: LandlordInfo = {
   houseName: '',
