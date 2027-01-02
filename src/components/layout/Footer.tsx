@@ -42,8 +42,8 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
   return (
     <footer className="mt-10 sm:mt-14 bg-white border-t border-slate-200 no-print print:hidden">
       {/* Mobile Compact Pill Footer (Phone Mode Only) */}
-      <div className="md:hidden px-4 py-4">
-        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+      <div className="md:hidden px-3 py-4">
+        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl px-3 py-2.5 flex items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={() => handleLinkClick('search')}
@@ -53,17 +53,24 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
             <img
               src="/image/logo.png"
               alt="RentMaster Logo"
-              className="h-8 w-auto object-contain rounded-md"
+              className="h-6 w-auto object-contain rounded-md"
             />
           </button>
 
-          <span className="h-7 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+          <span className="h-6 w-px bg-slate-200 shrink-0" aria-hidden="true" />
 
-          <div className="text-[11px] leading-snug text-[#475569] min-w-0">
-            <p className="truncate">&copy; 2026 RentMaster</p>
-            <p className="font-medium truncate">
+          <div className="text-[10.5px] leading-snug text-[#475569] min-w-0">
+            <p className="whitespace-nowrap">&copy; 2026 RentMaster</p>
+            <p className="font-medium whitespace-nowrap">
               Developed by{' '}
-              <span className="font-bold text-[#059669]">Md. Ruhul Amin</span>
+              <a
+                href="https://mdruhulamin18.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[#059669] hover:text-[#047857] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
+              >
+                Md. Ruhul Amin
+              </a>
             </p>
           </div>
         </div>
@@ -145,7 +152,14 @@ export const Footer: React.FC<FooterProps> = ({ landlord, onNavigate }) => {
             </p>
             <p className="font-medium">
               Developed by{' '}
-              <span className="font-bold text-[#059669]">Md. Ruhul Amin</span>
+              <a
+                href="https://mdruhulamin18.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[#059669] hover:text-[#047857] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] rounded"
+              >
+                Md. Ruhul Amin
+              </a>
             </p>
           </div>
         </div>
