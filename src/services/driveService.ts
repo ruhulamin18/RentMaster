@@ -1,6 +1,26 @@
+import { auth } from './firebase';
+import { isAdminUser } from '../utils/constants';
+
 export const GOOGLE_DRIVE_FOLDER_ID = '1OMOjUakNGYMF3bcnjYyYCGW4E37OAavE';
 export const GOOGLE_DRIVE_FOLDER_URL =
   'https://drive.google.com/drive/folders/1OMOjUakNGYMF3bcnjYyYCGW4E37OAavE';
+
+const ENV_DRIVE_SCRIPT_URL = (import.meta.env.VITE_DRIVE_SCRIPT_URL || '').trim();
+const ENV_DRIVE_PASSKEY = (import.meta.env.VITE_DRIVE_SCRIPT_PASSKEY || '').trim();
+
+const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
+const ALLOWED_EXT_REGEX = /\.(jpe?g|png|webp|pdf)$/i;
+
+export interface DriveDeleteOptions {
+  confirmed?: boolean;
+  requireAdmin?: boolean;
+}
 export const DEFAULT_DRIVE_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbzbkYuvO5JUq2_22s7xpkTYrnSO1TDkln1D-o5m9T6dKMwJT2HX2-bfyc1-vnewioD1HA/exec';
 
@@ -41,6 +61,19 @@ const fileToBase64 = (file: File): Promise<string> => {
   });
 };
 
+export const validateDriveUploadFile = (file: File): void => {
+  const extAllowed = ALLOWED_EXT_REGEX.test(file.name || '');
+  const mimeAllowed = !file.type || ALLOWED_MIME_TYPES.has(file.type.toLowerCase());
+
+  if (!extAllowed || !mimeAllowed) {
+    throw new Error('শুধু JPG, JPEG, PNG, WEBP ছবি অথবা PDF ফাইল আপলোড করা যাবে।');
+  }
+
+  if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+    throw new Error('ফাইলের সাইজ ৫ MB-এর বেশি হতে পারবে না।');
+  }
+};
+
 export const uploadFileToDrive = async (
   file: File,
   flatNo: string,
@@ -48,17 +81,15 @@ export const uploadFileToDrive = async (
   docType: 'photo' | 'nid' | 'other',
   scriptUrl?: string
 ): Promise<string> => {
-  const cleanUrl = (scriptUrl || DEFAULT_DRIVE_SCRIPT_URL).trim();
+  const cleanUrl = (scriptUrl || ENV_DRIVE_SCRIPT_URL || DEFAULT_DRIVE_SCRIPT_URL).trim();
   if (!cleanUrl) {
-    throw new Error('প্রথমে সেটিংস পেজে Google Apps Script Web App URL সেট করুন।');
+    throw new Error('প্রথমে সেটিংস পেজে অথবা .env ফাইলে VITE_DRIVE_SCRIPT_URL সেট করুন।');
   }
 
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error('ফাইলের সাইজ ১০ MB-এর বেশি হতে পারবে না।');
-  }
+  validateDriveUploadFile(file);
 
   const base64 = await fileToBase64(file);
-  const ext = file.name.split('.').pop() || 'jpg';
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
   const safeFlat = (flatNo || 'UNIT').replace(/[^a-zA-Z0-9_-]/g, '');
   const safeName = (tenantName || 'Resident').replace(/\s+/g, '_');
   const fileName = `${safeFlat}_${safeName}_${docType.toUpperCase()}_${Date.now()}.${ext}`;
@@ -72,10 +103,12 @@ export const uploadFileToDrive = async (
       'Content-Type': 'text/plain;charset=utf-8',
     },
     body: JSON.stringify({
+      action: 'upload',
+      ...(ENV_DRIVE_PASSKEY ? { apiKey: ENV_DRIVE_PASSKEY } : {}),
       folderId: GOOGLE_DRIVE_FOLDER_ID,
       subFolderName,
       fileName,
-      mimeType: file.type || 'image/jpeg',
+      mimeType: file.type || (ext === 'pdf' ? 'application/pdf' : 'image/jpeg'),
       base64,
     }),
   });
@@ -111,12 +144,21 @@ export const getDriveImagePreviewUrl = (url: string): string => {
 
 export const deleteFileFromDrive = async (
   fileUrl: string,
-  scriptUrl?: string
+  scriptUrl?: string,
+  options: DriveDeleteOptions = {}
 ): Promise<void> => {
+  if (options.confirmed === false) {
+    throw new Error('ফাইল ডিলিট করার আগে নিশ্চিতকরণ (confirmation) প্রয়োজন।');
+  }
+
+  if (options.requireAdmin && !isAdminUser(auth.currentUser)) {
+    throw new Error('শুধু অনুমোদিত Admin Google Drive থেকে ফাইল ডিলিট করতে পারবেন।');
+  }
+
   const fileId = extractDriveFileId(fileUrl);
   if (!fileId) return;
 
-  const cleanUrl = (scriptUrl || DEFAULT_DRIVE_SCRIPT_URL).trim();
+  const cleanUrl = (scriptUrl || ENV_DRIVE_SCRIPT_URL || DEFAULT_DRIVE_SCRIPT_URL).trim();
   if (!cleanUrl) return;
 
   const response = await fetch(cleanUrl, {
@@ -126,6 +168,7 @@ export const deleteFileFromDrive = async (
     },
     body: JSON.stringify({
       action: 'delete',
+      ...(ENV_DRIVE_PASSKEY ? { apiKey: ENV_DRIVE_PASSKEY } : {}),
       fileId,
     }),
   });

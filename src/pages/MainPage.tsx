@@ -968,7 +968,12 @@ const MainPage: React.FC = () => {
 
     if (docUrls.length > 0) {
       await Promise.allSettled(
-        docUrls.map((url) => deleteFileFromDrive(url, landlord.driveUploadScriptUrl))
+        docUrls.map((url) =>
+          deleteFileFromDrive(url, landlord.driveUploadScriptUrl, {
+            confirmed: true,
+            requireAdmin: true,
+          })
+        )
       );
     }
 

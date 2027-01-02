@@ -135,7 +135,10 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     setUploadError(null);
     setDeletingDoc(docType);
     try {
-      await deleteFileFromDrive(currentUrl, activeScriptUrl);
+      await deleteFileFromDrive(currentUrl, activeScriptUrl, {
+        confirmed: true,
+        requireAdmin: true,
+      });
       if (docType === 'photo') {
         if (editingTenant) {
           await saveTenantDocsToCloud(ownerId, flatNoVal, { photoUrl: '' }, editingTenant.id);
