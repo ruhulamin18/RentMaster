@@ -70,13 +70,12 @@ export const subscribePublicBuildingProfile = (
   );
 };
 
-// Public Building Profile fallback (reads from users collection)
+// Public Building Profile fallback (reads from public building_profile/main instead of users)
 export const fetchPublicLandlordInfo = async (): Promise<LandlordInfo | null> => {
   try {
-    const snap = await getDocs(query(collection(db, 'users'), limit(1)));
-    const firstDoc = snap.docs[0];
-    if (!firstDoc) return null;
-    return firstDoc.data() as LandlordInfo;
+    const snap = await getDoc(doc(db, 'building_profile', 'main'));
+    if (!snap.exists()) return null;
+    return snap.data() as LandlordInfo;
   } catch (error) {
     console.warn('Could not fetch public landlord info:', error);
     return null;

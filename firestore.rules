@@ -92,9 +92,32 @@ service cloud.firestore {
     }
 
     match /tenant_docs/{tenantDocId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+                              isValidTenantDocs(request.resource.data) &&
+                              tenantDocId.matches('^' + request.resource.data.ownerId + '_.*$');
+      allow delete: if isAdmin();
+    }
+
+    match /building_profile/{docId} {
       allow read: if true;
-      allow create, update: if isValidTenantDocs(request.resource.data) &&
-                            tenantDocId.matches('^' + request.resource.data.ownerId + '_.*$');
+      allow write: if isAdmin();
+    }
+
+    match /building_rules/{ruleId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /complaints/{complaintId} {
+      allow read, create: if true;
+      allow update, delete: if isAdmin();
+    }
+
+    match /tenant_update_requests/{reqId} {
+      allow read, create: if true;
+      allow update, delete: if isAdmin();
     }
 
     match /notices/{noticeId} {
@@ -109,6 +132,7 @@ service cloud.firestore {
 
     match /{path=**}/receipts/{receiptId} {
       allow read: if true;
+      allow create, update, delete: if isAdmin();
     }
 
     match /{document=**} {
