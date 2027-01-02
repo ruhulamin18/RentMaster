@@ -55,3 +55,96 @@ export const normalizeCarryForwardBalance = (balance: number): number => {
   const num = Number(balance) || 0;
   return num > 0 && num < 5 ? 0 : num;
 };
+
+/**
+ * Extracts the best available timestamp (ms) for comparing receipt recency:
+ * prefers updatedAt, then createdAt, then paymentDate.
+ */
+const getReceiptRecencyTimestamp = (rec: {
+  updatedAt?: any;
+  createdAt?: any;
+  paymentDate?: string;
+}): number => {
+  if (rec.updatedAt) {
+    const updatedTs = getRecordTimestamp(rec.updatedAt);
+    if (Number.isFinite(updatedTs) && updatedTs > 0) return updatedTs;
+  }
+  const createdTs = getRecordTimestamp(rec.createdAt, rec.paymentDate);
+  return Number.isFinite(createdTs) ? createdTs : 0;
+};
+
+/**
+ * Deduplicates receipts in two stages and sorts newest first:
+ * 1. By unique document `id` (keeping the most recently updated copy).
+ * 2. By billing period key (`flatNo` + `tenant` + `rentMonth`), keeping only
+ *    the most recently updated/created record for each flat/tenant/month.
+ */
+export const deduplicateReceipts = <
+  T extends {
+    id?: string;
+    flatNo?: string;
+    flatNoNorm?: string;
+    tenantId?: number | string;
+    tenantName?: string;
+    rentMonth?: string;
+    paymentDate?: string;
+    createdAt?: any;
+    updatedAt?: any;
+  }
+>(
+  items: readonly T[]
+): T[] => {
+  // Stage 1: Deduplicate by document id
+  const byId = new Map<string, T>();
+  const noIdItems: T[] = [];
+  for (const item of items) {
+    const docId = (item.id || '').toString().trim();
+    if (!docId) {
+      noIdItems.push(item);
+      continue;
+    }
+    const existing = byId.get(docId);
+    if (!existing || getReceiptRecencyTimestamp(item) >= getReceiptRecencyTimestamp(existing)) {
+      byId.set(docId, item);
+    }
+  }
+
+  // Stage 2: Deduplicate by composite billing period key (flatNo + tenant + rentMonth)
+  const byPeriod = new Map<string, T>();
+  for (const item of [...byId.values(), ...noIdItems]) {
+    const flatKey = (item.flatNoNorm || item.flatNo || '')
+      .toString()
+      .trim()
+      .toLowerCase()
+      .replace(/[\s\-_,.]/g, '');
+    const monthKey = (item.rentMonth || '')
+      .toString()
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+    const tenantKey =
+      item.tenantId !== undefined &&
+      item.tenantId !== null &&
+      String(item.tenantId).trim() !== ''
+        ? `id:${String(item.tenantId).trim()}`
+        : `name:${(item.tenantName || '').toString().trim().toLowerCase().replace(/\s+/g, ' ')}`;
+
+    if (!flatKey || !monthKey) {
+      // Preserve records missing flat/month under their own unique key
+      const fallbackKey = `doc:${item.id || Math.random().toString(36).slice(2)}`;
+      byPeriod.set(fallbackKey, item);
+      continue;
+    }
+
+    const periodKey = `${flatKey}__${tenantKey}__${monthKey}`;
+    const existing = byPeriod.get(periodKey);
+    if (!existing || getReceiptRecencyTimestamp(item) >= getReceiptRecencyTimestamp(existing)) {
+      byPeriod.set(periodKey, item);
+    }
+  }
+
+  // Sort newest first
+  return Array.from(byPeriod.values()).sort(
+    (a, b) => getReceiptRecencyTimestamp(b) - getReceiptRecencyTimestamp(a)
+  );
+};

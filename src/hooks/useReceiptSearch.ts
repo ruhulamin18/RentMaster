@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { searchReceipts } from '../services/firebase';
 import { ReceiptRecord } from '../types';
+import { deduplicateReceipts } from '../utils/formatters';
 
 export const useReceiptSearch = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -8,6 +9,7 @@ export const useReceiptSearch = () => {
   const [searchResults, setSearchResults] = useState<ReceiptRecord[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const latestRequestIdRef = useRef(0);
 
   const handleSearch = async (
     e?: React.FormEvent,
@@ -15,6 +17,7 @@ export const useReceiptSearch = () => {
     customLandlordFilter?: string
   ) => {
     if (e) e.preventDefault();
+    const requestId = ++latestRequestIdRef.current;
     const term = (customTerm !== undefined ? customTerm : searchQuery).trim().toLowerCase();
     const lFilter = (
       customLandlordFilter !== undefined ? customLandlordFilter : landlordSearchFilter
@@ -29,16 +32,21 @@ export const useReceiptSearch = () => {
       return;
     }
 
+    setSearchResults([]);
     setIsSearching(true);
     setHasSearched(true);
     try {
       const cloudResults = await searchReceipts(term, lFilter);
-      setSearchResults(cloudResults);
+      if (requestId !== latestRequestIdRef.current) return;
+      setSearchResults(deduplicateReceipts(cloudResults));
     } catch (err) {
+      if (requestId !== latestRequestIdRef.current) return;
       console.error('Search failed:', err);
       setSearchResults([]);
     } finally {
-      setIsSearching(false);
+      if (requestId === latestRequestIdRef.current) {
+        setIsSearching(false);
+      }
     }
   };
 

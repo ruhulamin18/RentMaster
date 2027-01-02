@@ -27,7 +27,7 @@ import {
   TenancyHistoryItem,
   Tenant,
 } from '../types';
-import { sortReceiptsByFlatAndName } from '../utils/formatters';
+import { deduplicateReceipts, sortReceiptsByFlatAndName } from '../utils/formatters';
 
 export const normalizeFlatId = (flatNo: string): string =>
   (flatNo || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -321,7 +321,25 @@ export const saveReceipt = async (userId: string, result: CalculationResult, lan
         where('rentMonth', '==', result.rentMonth),
         limit(1)
       );
-      const existingSnap = await getDocs(existingQuery);
+      let existingSnap = await getDocs(existingQuery);
+      if (existingSnap.empty) {
+        const altTenantId =
+          typeof result.tenantId === 'number'
+            ? String(result.tenantId)
+            : Number.isNaN(Number(result.tenantId))
+            ? null
+            : Number(result.tenantId);
+        if (altTenantId !== null) {
+          existingSnap = await getDocs(
+            query(
+              collection(db, path),
+              where('tenantId', '==', altTenantId),
+              where('rentMonth', '==', result.rentMonth),
+              limit(1)
+            )
+          );
+        }
+      }
       existingDoc = existingSnap.docs[0];
     }
 
@@ -440,7 +458,7 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
     if (isFlatSearch && !lFilterRaw) {
       const flatQuery = query(receiptsRef, where('flatNoNorm', '==', termNorm), limit(200));
       const snap = await getDocs(flatQuery);
-      return sortReceiptsByFlatAndName(
+      return deduplicateReceipts(
         snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
       );
     }
@@ -449,13 +467,13 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
       const phoneQuery = query(receiptsRef, where('tenantPhoneNorm', '==', termPhone), limit(200));
       const snap = await getDocs(phoneQuery);
       if (!snap.empty) {
-        return sortReceiptsByFlatAndName(
+        return deduplicateReceipts(
           snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
         );
       }
       const landlordPhoneQuery = query(receiptsRef, where('landlordMobileNorm', '==', termPhone), limit(200));
       const landlordSnap = await getDocs(landlordPhoneQuery);
-      return sortReceiptsByFlatAndName(
+      return deduplicateReceipts(
         landlordSnap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
       );
     }
@@ -475,7 +493,7 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
             limit(200)
           );
       const snap = await getDocs(combinedQuery);
-      return sortReceiptsByFlatAndName(
+      return deduplicateReceipts(
         snap.docs.map(d => ({ id: d.id, ...d.data() } as ReceiptRecord))
       );
     }
@@ -562,7 +580,7 @@ export const searchReceipts = async (searchTerm?: string, landlordFilter?: strin
 
       return matchesTenant(termRaw, termNorm, termPhone, termPhoneSearch) || (termPhoneSearch && matchesLandlord(termRaw, termNorm, termPhone, termPhoneSearch));
     });
-    return sortReceiptsByFlatAndName(filtered);
+    return deduplicateReceipts(filtered);
   } catch (err) {
     console.error('searchReceipts error:', err);
     return [];

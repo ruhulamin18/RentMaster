@@ -28,7 +28,7 @@ import {
   VacantFlatItem,
 } from '../types';
 import { normalizePhone, normalizeStr } from '../utils/searchHelpers';
-import { getRecordTimestamp } from '../utils/formatters';
+import { deduplicateReceipts, getRecordTimestamp } from '../utils/formatters';
 import { normalizeDriveFileUrls } from './driveService';
 
 const toMillis = (ts: any): number => {
@@ -318,11 +318,7 @@ export const fetchTenantReceipts = async (
         return Boolean(recPhone && recPhone === mobileNorm);
       });
 
-    return matched.sort(
-      (a, b) =>
-        getRecordTimestamp(b.createdAt, b.paymentDate) -
-        getRecordTimestamp(a.createdAt, a.paymentDate)
-    );
+    return deduplicateReceipts(matched);
   } catch (error) {
     console.error('fetchTenantReceipts error:', error);
     return [];
