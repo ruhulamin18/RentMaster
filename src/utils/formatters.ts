@@ -44,3 +44,14 @@ export const compareFlatAndName = (
 export const sortReceiptsByFlatAndName = <T extends { flatNo?: string; tenantName?: string }>(
   items: readonly T[]
 ): T[] => [...items].sort((a, b) => compareFlatAndName(a, b));
+
+/**
+ * Normalizes previous month's balance carried forward into next month's bill:
+ * - Positive small dues (> 0 and < 5 taka) are waived to 0.
+ * - Positive dues >= 5 taka are carried forward exactly.
+ * - Negative advance/overpaid balances (< 0, even -1) are ALWAYS kept and deducted.
+ */
+export const normalizeCarryForwardBalance = (balance: number): number => {
+  const num = Number(balance) || 0;
+  return num > 0 && num < 5 ? 0 : num;
+};

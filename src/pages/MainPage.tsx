@@ -29,7 +29,11 @@ import {
   validateTenantPortalSession,
 } from '../services/publicService';
 import { MONTHS } from '../utils/constants';
-import { getRecordTimestamp, toBengaliDigits } from '../utils/formatters';
+import {
+  getRecordTimestamp,
+  normalizeCarryForwardBalance,
+  toBengaliDigits,
+} from '../utils/formatters';
 import { normalizeStr } from '../utils/searchHelpers';
 import { useAuthAndData } from '../hooks/useAuthAndData';
 import { useReceiptSearch } from '../hooks/useReceiptSearch';
@@ -808,9 +812,10 @@ const MainPage: React.FC = () => {
         );
 
       if (tenantHistory.length > 0) {
-        const prevDue = Number(tenantHistory[0].remainingDue) || 0;
-        if (prevDue > 0 || prevDue <= -5) {
-          autoPreviousDue = prevDue;
+        const rawPrevBalance = Number(tenantHistory[0].remainingDue) || 0;
+        const normalizedPrevBalance = normalizeCarryForwardBalance(rawPrevBalance);
+        if (normalizedPrevBalance !== 0) {
+          autoPreviousDue = normalizedPrevBalance;
           prevDueMonth = tenantHistory[0].rentMonth || null;
         }
       }
