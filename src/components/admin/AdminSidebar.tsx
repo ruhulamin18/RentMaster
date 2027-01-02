@@ -193,12 +193,12 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       </header>
 
       {mobileOpen && (
-        <div className="no-print lg:hidden fixed inset-0 z-50 flex">
+        <div className="no-print lg:hidden fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 w-screen h-dvh z-[999] flex">
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
+            className="fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 w-screen h-dvh bg-black/50 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative w-72 max-w-[82vw] bg-white h-full shadow-xl flex flex-col z-10">
+          <div className="relative z-[1000] w-72 max-w-[82vw] bg-white h-full shadow-xl flex flex-col">
             <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between">
               <span className="text-sm font-bold text-slate-900">অ্যাডমিন মেনু</span>
               <button

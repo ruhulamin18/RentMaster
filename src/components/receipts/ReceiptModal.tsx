@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { LandlordInfo, ReceiptRecord, Tenant } from '../../types';
 import { ReceiptCard } from './ReceiptCard';
@@ -16,19 +17,40 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   tenants,
   onClose,
 }) => {
-  if (!receipt) return null;
+  useEffect(() => {
+    if (!receipt) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [receipt, onClose]);
+
+  if (!receipt || typeof document === 'undefined') return null;
 
   const flatNo =
     receipt.flatNo ||
     tenants.find((t) => t.id === Number(receipt.tenantId))?.flatNo ||
     'UNIT';
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-6 bg-slate-900/60 backdrop-blur-md no-print overflow-y-auto">
+  return createPortal(
+    <div
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 w-screen h-dvh z-[999] flex items-center justify-center p-2 sm:p-6 bg-black/50 backdrop-blur-sm no-print overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="bg-white w-full max-w-sm sm:max-w-lg my-auto max-h-[92vh] rounded-2xl shadow-2xl overflow-y-auto no-scrollbar relative"
+        className="relative z-[1000] bg-white w-full max-w-sm sm:max-w-lg my-auto max-h-[90dvh] rounded-2xl shadow-2xl overflow-y-auto no-scrollbar"
       >
         <div className="theme-surface-fade sticky top-0 right-0 p-3 sm:p-6 flex justify-end z-[110] no-print bg-gradient-to-b from-white via-white/80 to-transparent">
           <button
@@ -49,6 +71,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           />
         </div>
       </motion.div>
-    </div>
+    </div>,
+    document.body
   );
 };

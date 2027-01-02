@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bell } from 'lucide-react';
 import {
@@ -291,6 +292,20 @@ const MainPage: React.FC = () => {
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
   const [vacantFlats, setVacantFlats] = useState<VacantFlatItem[]>([]);
   const [showPendingRequestsPopup, setShowPendingRequestsPopup] = useState(false);
+
+  useEffect(() => {
+    if (!showPendingRequestsPopup) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowPendingRequestsPopup(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showPendingRequestsPopup]);
   const hasShownRequestsPopupRef = useRef(false);
 
   const pendingUpdateRequests = useMemo(
@@ -1333,78 +1348,84 @@ const MainPage: React.FC = () => {
           onClose={() => setViewingReceipt(null)}
         />
 
-        {showPendingRequestsPopup && pendingUpdateRequests.length > 0 && (
-          <div
-            className="fixed inset-0 z-[115] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-sm"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowPendingRequestsPopup(false);
-            }}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 8 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="bg-white w-full max-w-md rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden"
+        {showPendingRequestsPopup &&
+          pendingUpdateRequests.length > 0 &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className="fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 w-screen h-dvh z-[999] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setShowPendingRequestsPopup(false);
+              }}
             >
-              <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 via-emerald-500 to-teal-500" />
-              <div className="p-6 space-y-4">
-                <div className="flex items-start gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
-                    <Bell className="w-5 h-5" strokeWidth={2} />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                className="relative z-[1000] bg-white w-full max-w-md max-h-[90dvh] rounded-2xl border border-[#E2E8F0] shadow-xl overflow-y-auto"
+              >
+                <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 via-emerald-500 to-teal-500" />
+                <div className="p-6 space-y-4">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                      <Bell className="w-5 h-5" strokeWidth={2} />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-base font-bold text-slate-900">
+                        নতুন তথ্য পরিবর্তনের রিকোয়েস্ট!
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        <span className="font-bold text-emerald-700">
+                          {toBengaliDigits(pendingUpdateRequests.length)} জন
+                        </span>{' '}
+                        ভাড়াটিয়া নাম বা মোবাইল নম্বর পরিবর্তনের জন্য অনুমোদনের অপেক্ষায় আছেন।
+                      </p>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <h3 className="text-base font-bold text-slate-900">
-                      নতুন তথ্য পরিবর্তনের রিকোয়েস্ট!
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                      <span className="font-bold text-emerald-700">
-                        {toBengaliDigits(pendingUpdateRequests.length)} জন
-                      </span>{' '}
-                      ভাড়াটিয়া নাম বা মোবাইল নম্বর পরিবর্তনের জন্য অনুমোদনের অপেক্ষায় আছেন।
-                    </p>
-                  </div>
-                </div>
 
-                <div className="flex flex-wrap gap-1.5 bg-slate-50 border border-slate-200/80 rounded-xl p-3">
-                  {pendingUpdateRequests.slice(0, 5).map((req) => (
-                    <span
-                      key={req.id}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+                  <div className="flex flex-wrap gap-1.5 bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                    {pendingUpdateRequests.slice(0, 5).map((req) => (
+                      <span
+                        key={req.id}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700"
+                      >
+                        ফ্ল্যাট {req.flatNo} ({req.currentName})
+                      </span>
+                    ))}
+                    {pendingUpdateRequests.length > 5 && (
+                      <span className="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500">
+                        +{toBengaliDigits(pendingUpdateRequests.length - 5)} আরও
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowPendingRequestsPopup(false)}
+                      className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                     >
-                      ফ্ল্যাট {req.flatNo} ({req.currentName})
-                    </span>
-                  ))}
-                  {pendingUpdateRequests.length > 5 && (
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500">
-                      +{toBengaliDigits(pendingUpdateRequests.length - 5)} আরও
-                    </span>
-                  )}
+                      পরে দেখব
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPendingRequestsPopup(false);
+                        setActiveTab('tenants');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <span>ভাড়াটিয়া পেজে যান</span>
+                      <ArrowRight className="w-4 h-4" strokeWidth={2} />
+                    </button>
+                  </div>
                 </div>
-
-                <div className="flex items-center justify-end gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowPendingRequestsPopup(false)}
-                    className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-                  >
-                    পরে দেখব
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowPendingRequestsPopup(false);
-                      setActiveTab('tenants');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <span>ভাড়াটিয়া পেজে যান</span>
-                    <ArrowRight className="w-4 h-4" strokeWidth={2} />
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
+              </motion.div>
+            </div>,
+            document.body
+          )}
 
         <ConfirmModal
           isOpen={Boolean(tenantToDelete)}

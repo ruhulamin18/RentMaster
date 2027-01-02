@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   BadgeCheck,
@@ -146,6 +147,26 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
   const [docError, setDocError] = useState<string | null>(null);
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isEditModalOpen && !previewDoc) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (previewDoc) {
+          setPreviewDoc(null);
+        } else if (isEditModalOpen) {
+          setIsEditModalOpen(false);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isEditModalOpen, previewDoc]);
   const [editName, setEditName] = useState('');
   const [editMobile, setEditMobile] = useState('');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -1609,15 +1630,19 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       )}
 
       {/* Update Information & Documents Modal */}
-      {isEditModalOpen && (
-        <div
-          className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsEditModalOpen(false);
-          }}
-        >
-          <div className="bg-white w-full max-w-xl rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-[#F8FAFC]">
+      {isEditModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 w-screen h-dvh z-[999] flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-sm overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsEditModalOpen(false);
+            }}
+          >
+            <div className="relative z-[1000] bg-white w-full max-w-xl rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col max-h-[90dvh]">
+              <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-[#F8FAFC] shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
                   <Edit3 className="w-4 h-4" strokeWidth={2} />
@@ -1759,7 +1784,8 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmModal
@@ -1778,66 +1804,71 @@ export const TenantPortalView: React.FC<TenantPortalViewProps> = ({
       />
 
       {/* In-App Document Preview Modal (View without leaving for Drive) */}
-      {previewDoc && (
-        <div
-          className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-6 bg-slate-900/60 backdrop-blur-sm"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPreviewDoc(null);
-          }}
-        >
-          <div className="bg-white w-full max-w-2xl rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="px-4 sm:px-6 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-[#F8FAFC]">
-              <h3 className="text-sm sm:text-base font-bold text-[#0F172A] truncate">
-                {previewDoc.title}
-              </h3>
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={previewDoc.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#059669] inline-flex items-center gap-1"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  <span>Drive-এ খুলুন</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewDoc(null)}
-                  aria-label="বন্ধ করুন"
-                  className="min-h-[36px] min-w-[36px] rounded-lg border border-[#E2E8F0] bg-white hover:bg-rose-50 text-[#475569] hover:text-rose-600 flex items-center justify-center"
-                >
-                  <X className="w-4 h-4" strokeWidth={2} />
-                </button>
-              </div>
-            </div>
-            <div className="flex-1 bg-slate-100 min-h-[380px] sm:min-h-[480px]">
-              {extractDriveFileId(previewDoc.url) ? (
-                <iframe
-                  src={`https://drive.google.com/file/d/${extractDriveFileId(
-                    previewDoc.url
-                  )}/preview`}
-                  title={previewDoc.title}
-                  className="w-full h-[380px] sm:h-[480px] border-0"
-                  allow="autoplay"
-                />
-              ) : (
-                <div className="p-8 text-center space-y-3">
-                  <p className="text-sm text-[#475569]">প্রিভিউ লোড করা যায়নি।</p>
+      {previewDoc &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 w-screen h-dvh z-[999] flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-sm overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPreviewDoc(null);
+            }}
+          >
+            <div className="relative z-[1000] bg-white w-full max-w-2xl rounded-2xl border border-[#E2E8F0] shadow-xl overflow-hidden flex flex-col max-h-[90dvh]">
+              <div className="px-4 sm:px-6 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-[#F8FAFC] shrink-0">
+                <h3 className="text-sm sm:text-base font-bold text-[#0F172A] truncate">
+                  {previewDoc.title}
+                </h3>
+                <div className="flex items-center gap-2 shrink-0">
                   <a
                     href={previewDoc.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#059669] text-white text-xs font-semibold"
+                    className="min-h-[36px] px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#059669] inline-flex items-center gap-1"
                   >
-                    <ExternalLink className="w-4 h-4" />
-                    <span>লিংক খুলুন</span>
+                    <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>Drive-এ খুলুন</span>
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDoc(null)}
+                    aria-label="বন্ধ করুন"
+                    className="min-h-[36px] min-w-[36px] rounded-lg border border-[#E2E8F0] bg-white hover:bg-rose-50 text-[#475569] hover:text-rose-600 flex items-center justify-center"
+                  >
+                    <X className="w-4 h-4" strokeWidth={2} />
+                  </button>
                 </div>
-              )}
+              </div>
+              <div className="flex-1 bg-slate-100 min-h-[380px] sm:min-h-[480px] overflow-y-auto">
+                {extractDriveFileId(previewDoc.url) ? (
+                  <iframe
+                    src={`https://drive.google.com/file/d/${extractDriveFileId(
+                      previewDoc.url
+                    )}/preview`}
+                    title={previewDoc.title}
+                    className="w-full h-[380px] sm:h-[480px] border-0"
+                    allow="autoplay"
+                  />
+                ) : (
+                  <div className="p-8 text-center space-y-3">
+                    <p className="text-sm text-[#475569]">প্রিভিউ লোড করা যায়নি।</p>
+                    <a
+                      href={previewDoc.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#059669] text-white text-xs font-semibold"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      <span>লিংক খুলুন</span>
+                    </a>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </section>
   );
 };

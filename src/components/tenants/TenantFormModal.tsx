@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -88,7 +89,23 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     }
   }, [isOpen, editingTenant]);
 
-  if (!isOpen) return null;
+  const isAnyUploading = uploadingDoc !== null || deletingDoc !== null || isSavingTenant;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isAnyUploading) onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, isAnyUploading, onClose]);
+
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const normalizeFlatKey = (val: string) =>
     (val || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -319,11 +336,11 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     }
   };
 
-  const isAnyUploading = uploadingDoc !== null || deletingDoc !== null || isSavingTenant;
-
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/50 backdrop-blur-sm p-3 sm:p-6 flex items-center justify-center min-h-screen"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 p-3 sm:p-6 w-screen h-dvh z-[999] bg-black/50 backdrop-blur-sm flex items-center justify-center overflow-hidden"
+      role="dialog"
+      aria-modal="true"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isAnyUploading) {
           onClose();
@@ -333,7 +350,7 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
       <motion.div
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="bg-white w-full max-w-2xl my-auto rounded-2xl shadow-xl border border-[#E2E8F0] flex flex-col max-h-[92vh] overflow-hidden"
+        className="relative z-[1000] bg-white w-full max-w-2xl rounded-2xl shadow-xl border border-[#E2E8F0] flex flex-col max-h-[90dvh] sm:max-h-[calc(100dvh-2rem)] overflow-hidden"
       >
         <div className="p-4 sm:p-6 border-b border-[#E2E8F0] flex justify-between items-center bg-[#F8FAFC] shrink-0">
           <div>
@@ -358,8 +375,9 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
         <form
           key={editingTenant ? `edit-${editingTenant.id}` : 'new-tenant'}
           onSubmit={handleSubmit}
-          className="p-5 sm:p-6 space-y-4 overflow-y-auto"
+          className="flex flex-col flex-1 min-h-0"
         >
+          <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-1.5">
               <label htmlFor="tenant-flat" className="text-xs font-semibold text-[#475569] block">
@@ -573,8 +591,9 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
               />
             </div>
           </div>
+          </div>
 
-          <div className="flex gap-2.5 pt-2">
+          <div className="px-5 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-[#E2E8F0] bg-[#F8FAFC] flex gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onClose}
@@ -612,6 +631,7 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
         onConfirm={confirmDeleteDocument}
         onCancel={() => setDocPendingDelete(null)}
       />
-    </div>
+    </div>,
+    document.body
   );
 };

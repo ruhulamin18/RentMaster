@@ -96,7 +96,7 @@ export const ReadmitTenantModal: React.FC<ReadmitTenantModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-md p-3 sm:p-5 flex items-center justify-center overflow-hidden"
+      className="fixed inset-0 top-0 left-0 right-0 bottom-0 !m-0 w-screen h-dvh z-[999] bg-black/50 backdrop-blur-sm p-3 sm:p-5 flex items-center justify-center overflow-hidden"
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
@@ -107,7 +107,7 @@ export const ReadmitTenantModal: React.FC<ReadmitTenantModalProps> = ({
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.18 }}
-        className="bg-white w-full max-w-lg max-h-[90vh] rounded-2xl shadow-2xl border border-[#E2E8F0] flex flex-col overflow-hidden"
+        className="relative z-[1000] bg-white w-full max-w-lg max-h-[90dvh] rounded-2xl shadow-2xl border border-[#E2E8F0] flex flex-col overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
