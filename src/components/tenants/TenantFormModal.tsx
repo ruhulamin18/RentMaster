@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -299,7 +300,7 @@ export const TenantFormModal: React.FC<TenantFormModalProps> = ({
     const fixedWifi = parseFloat(fd.get('fixedWifi') as string) || 0;
 
     if (!name || !flatNo) {
-      alert('ফ্ল্যাট নম্বর এবং ভাড়াটিয়ার নাম দেওয়া বাধ্যতামূলক!');
+      toast.error('ফ্ল্যাট নম্বর এবং ভাড়াটিয়ার নাম দেওয়া বাধ্যতামূলক!');
       return;
     }
     if (occupyingTenant) {

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { Download } from 'lucide-react';
 import { toJpeg } from 'html-to-image';
 import { CalculationResult, LandlordInfo } from '../../types';
@@ -50,7 +51,7 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ data, landlord, flatNo
       link.click();
     } catch (error) {
       console.error('Error generating image:', error);
-      alert('Failed to generate image.');
+      toast.error('Failed to generate image.');
     }
   };
 

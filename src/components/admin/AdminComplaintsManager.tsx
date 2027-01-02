@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import toast from 'react-hot-toast';
 import { AlertCircle, CheckCircle2, Clock, Wrench } from 'lucide-react';
 import { ComplaintItem } from '../../types';
 import { updateComplaintStatus } from '../../services/publicService';
@@ -41,7 +42,7 @@ export const AdminComplaintsManager: React.FC<AdminComplaintsManagerProps> = ({
       await updateComplaintStatus(id, status, noteById[id]);
     } catch (err) {
       console.error('Failed to update complaint status:', err);
-      alert('অভিযোগের অবস্থা আপডেট করতে সমস্যা হয়েছে।');
+      toast.error('অভিযোগের অবস্থা আপডেট করতে সমস্যা হয়েছে।');
     } finally {
       setUpdatingId(null);
     }

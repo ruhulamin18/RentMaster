@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bell } from 'lucide-react';
 import {
@@ -881,7 +882,7 @@ const MainPage: React.FC = () => {
   const handleCalculateSubmit = async (e: React.FormEvent, liveTotalBill: number) => {
     e.preventDefault();
     if (isAdmin && !formData.tenantId) {
-      alert('Please select a tenant first!');
+      toast.error('Please select a tenant first!');
       return;
     }
 
@@ -940,7 +941,7 @@ const MainPage: React.FC = () => {
       await handleSaveOrUpdateReceipt(calcResult, targetReceiptId, existingReceipt?.createdAt);
     } catch (err) {
       console.error('Failed to save receipt:', err);
-      alert(
+      toast.error(
         err instanceof Error
           ? `বিল সেভ করতে সমস্যা হয়েছে: ${err.message}`
           : 'বিল সেভ করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'

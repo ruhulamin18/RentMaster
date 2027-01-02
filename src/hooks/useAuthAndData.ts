@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { getRedirectResult, onAuthStateChanged, User } from 'firebase/auth';
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import {
@@ -265,15 +266,15 @@ export const useAuthAndData = () => {
           saveLandlordInfo(user.uid, updated),
           savePublicBuildingProfile(updated),
         ]);
-        alert('বিল্ডিং প্রোফাইল সফলভাবে ফায়ারবেসে সেভ এবং আপডেট হয়েছে!');
+        toast.success('বিল্ডিং প্রোফাইল সফলভাবে ফায়ারবেসে সেভ এবং আপডেট হয়েছে!');
       } catch (err) {
         console.error('Failed to save landlord info:', err);
-        alert('ফায়ারবেসে সেভ করতে সমস্যা হয়েছে। অনুগ্রহ করে ইন্টারনেট চেক করুন।');
+        toast.error('ফায়ারবেসে সেভ করতে সমস্যা হয়েছে। অনুগ্রহ করে ইন্টারনেট চেক করুন।');
       } finally {
         setIsSavingLandlord(false);
       }
     } else {
-      alert('গেস্ট মোডে সেভ হয়েছে। ক্লাউডে ফায়ারবেসে স্থায়ীভাবে রাখতে গুগল দিয়ে সাইন-ইন করুন।');
+      toast('গেস্ট মোডে সেভ হয়েছে। ক্লাউডে ফায়ারবেসে স্থায়ীভাবে রাখতে গুগল দিয়ে সাইন-ইন করুন।', { icon: 'ℹ️' });
     }
   };
 
@@ -574,7 +575,7 @@ export const useAuthAndData = () => {
         await removeTenant(user.uid, id);
       } catch (err) {
         console.error('Failed to delete tenant from cloud:', err);
-        alert('ভাড়াটিয়া ডিলিট করতে সমস্যা হয়েছে। অনুগ্রহ করে ইন্টারনেট চেক করে আবার চেষ্টা করুন।');
+        toast.error('ভাড়াটিয়া ডিলিট করতে সমস্যা হয়েছে। অনুগ্রহ করে ইন্টারনেট চেক করে আবার চেষ্টা করুন।');
         throw err;
       }
     }

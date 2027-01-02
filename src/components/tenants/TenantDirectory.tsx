@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import {
   ArrowRight,
   Bell,
@@ -324,7 +325,7 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                           await onApproveUpdateRequest(req);
                         } catch (err) {
                           console.error('Failed to approve tenant update request:', err);
-                          alert('রিকোয়েস্ট Approve করতে সমস্যা হয়েছে।');
+                          toast.error('রিকোয়েস্ট Approve করতে সমস্যা হয়েছে।');
                         } finally {
                           setProcessingRequestId(null);
                         }
@@ -345,7 +346,7 @@ export const TenantDirectory: React.FC<TenantDirectoryProps> = ({
                           await onRejectUpdateRequest(req.id);
                         } catch (err) {
                           console.error('Failed to reject tenant update request:', err);
-                          alert('রিকোয়েস্ট বাতিল করতে সমস্যা হয়েছে।');
+                          toast.error('রিকোয়েস্ট বাতিল করতে সমস্যা হয়েছে।');
                         } finally {
                           setProcessingRequestId(null);
                         }
